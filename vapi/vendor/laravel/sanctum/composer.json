@@ -1,7 +1,11 @@
 {
     "name": "laravel/sanctum",
     "description": "Laravel Sanctum provides a featherweight authentication system for SPAs and simple APIs.",
-    "keywords": ["laravel", "sanctum", "auth"],
+    "keywords": [
+        "laravel",
+        "sanctum",
+        "auth"
+    ],
     "license": "MIT",
     "support": {
         "issues": "https://github.com/laravel/sanctum/issues",
@@ -14,16 +18,19 @@
         }
     ],
     "require": {
-        "php": "^7.2|^8.0",
+        "php": "^8.2",
         "ext-json": "*",
-        "illuminate/contracts": "^6.9|^7.0|^8.0",
-        "illuminate/database": "^6.9|^7.0|^8.0",
-        "illuminate/support": "^6.9|^7.0|^8.0"
+        "illuminate/console": "^11.0|^12.0|^13.0",
+        "illuminate/contracts": "^11.0|^12.0|^13.0",
+        "illuminate/database": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "symfony/console": "^7.0|^8.0"
     },
     "require-dev": {
-        "mockery/mockery": "^1.0",
-        "orchestra/testbench": "^4.0|^5.0|^6.0",
-        "phpunit/phpunit": "^8.0|^9.3"
+        "mockery/mockery": "^1.6",
+        "orchestra/testbench": "^9.15|^10.8|^11.0",
+        "phpstan/phpstan": "^1.10",
+        "jasonmccreary/double": "^1.0"
     },
     "autoload": {
         "psr-4": {
@@ -32,13 +39,12 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Laravel\\Sanctum\\Tests\\": "tests/"
+            "Laravel\\Sanctum\\Tests\\": "tests/",
+            "Workbench\\App\\": "workbench/app/",
+            "Workbench\\Database\\Factories\\": "workbench/database/factories/"
         }
     },
     "extra": {
-        "branch-alias": {
-            "dev-master": "2.x-dev"
-        },
         "laravel": {
             "providers": [
                 "Laravel\\Sanctum\\SanctumServiceProvider"

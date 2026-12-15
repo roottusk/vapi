@@ -1,137 +1,81 @@
-# vAPI [![Tweet](https://img.shields.io/twitter/url/http/shields.io.svg?style=social)](https://twitter.com/intent/tweet?text=Check%20out%20vAPI%20on%20Github!&url=https://github.com/roottusk/vapi&via=vk_tushar&hashtags=apisecurity,apitop10,owasp)
+# vAPI
 
-[![Docker](https://img.shields.io/badge/docker-support-%2300D1D1)](https://github.com/roottusk/vapi#installation-docker) 
-[![Build Status](https://app.travis-ci.com/roottusk/vapi.svg?branch=master)](https://app.travis-ci.com/roottusk/vapi)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blueviolet.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Version](https://img.shields.io/badge/version-v1.3-blue)](https://github.com/roottusk/vapi) 
-[![PHP](https://img.shields.io/badge/php-7.3^-yellow)](https://github.com/roottusk/vapi)
-[![Laravel](https://img.shields.io/badge/Laravel-8-orange)](https://github.com/roottusk/vapi)
-[![Issues](https://img.shields.io/github/issues-closed/roottusk/vapi?color=%23eb3434)](https://github.com/roottusk/vapi/issues)
+[![License: GPL v3](https://www.gnu.org/licenses/gpl-3.0)](https://www.gnu.org/licenses/gpl-3.0)
+[![Version](https://img.shields.io/badge/version-v2.0-dev-blue)](https://github.com/roottusk/vapi)
+[![PHP](https://img.shields.io/badge/php-8.4-yellow)](https://github.com/roottusk/vapi)
+[![Laravel](https://img.shields.io/badge/Laravel-11-orange)](https://github.com/roottusk/vapi)
+
 <p align="center">
-<img src="vapi_logo.png" >
+<img src="vapi_logo.png" alt="vAPI logo">
 </p>
 
-vAPI is Vulnerable Adversely Programmed Interface which is Self-Hostable API that mimics OWASP API Top 10 scenarios in the means of Exercises. 
+**vAPI** (Vulnerable Adversely Programmed Interface) is a self-hostable API lab that exercises **OWASP API Top 10** scenarios, plus Arena challenges (JWT, SSRF, XSS).
 
+> Intentionally insecure. Do not expose to untrusted networks.
 
-# Requirements
+## Quick start (Docker)
 
-* PHP
-* MySQL
-* PostMan
-* MITM Proxy
-
-# Installation (Docker)
+Requirements: Docker + Docker Compose.
 
 ```bash
-docker-compose up -d
+docker compose up -d --build
 ```
 
-# Installation (Manual)
+Or:
 
-## Copying the Code
+- Windows: `powershell -File .\scripts\up.ps1`
+- Linux/macOS: `./scripts/up.sh`
 
-```bash
-cd <your-hosting-directory>
-```
+| Service | URL |
+|---------|-----|
+| App / docs | http://localhost:8888/vapi |
+| phpMyAdmin | http://localhost:8889 |
+| MySQL | `localhost:3306` — db `vapi`, user/pass `vapi` / `vapi123456` |
 
-```bash
-git clone https://github.com/roottusk/vapi.git
-```
+> Default host ports are **8888** (app) and **8889** (phpMyAdmin). On some Windows setups, 8000/8080 sit in Hyper-V excluded ranges and fail to bind.
 
-## Setting up the Database
+On first boot the entrypoint waits for MySQL, creates `.env` from `.env.example` if needed, and generates `APP_KEY`.
 
-Import `vapi.sql` into MySQL Database
+## Postman
 
-Configure the DB Credentials in the `vapi/.env`
+Import:
 
+- `postman/vAPI.postman_collection.json`
+- `postman/vAPI_ENV.postman_environment.json`
 
-## Starting MySQL service
+Set `host` to `localhost:8888` (or use the public workspace: https://www.postman.com/roottusk/workspace/vapi/).
 
-Run following command (Linux)
+## Manual (without Compose)
 
-```bash
-service mysqld start
-```
+1. PHP 8.4+, Composer, MySQL  
+2. Import `database/vapi.sql`  
+3. `cd vapi && cp .env.example .env && composer install && php artisan key:generate`  
+4. Point `DB_*` in `.env` at your MySQL  
+5. `php artisan serve --port=8888`
 
-## Starting Laravel Server
+## Lab auth (revamp)
 
-Go to `vapi` directory and Run 
+Challenge auth is centralized under `lab.*` middleware aliases (see `vapi/bootstrap/app.php` and `vapi/app/Http/Middleware/Lab/`):
 
-```bash
-php artisan serve
-```
+| Alias | Used by | Pattern |
+|-------|---------|---------|
+| `lab.basic` | API1, API5, API6, API7 login | `Authorization-Token: base64(user:pass)` |
+| `lab.token` | API2 | Opaque DB token |
+| `lab.apikey` | API4 | Static lab API key after OTP |
+| `lab.session` | API7 key | PHP `$_SESSION` |
+| `lab.authkey` | API8 | Auth key after injectable login |
+| `lab.jwt` | Arena JWT | Weak JWT (accepts `alg=none`) |
 
-## Setting Up Postman
+Intentional weaknesses remain for teaching; structure is shared so each endpoint’s auth is explicit in `routes/api.php`.
 
-- Import `vAPI.postman_collection.json` in Postman
-- Import `vAPI_ENV.postman_environment.json` in Postman
+## Helm
 
-OR
+Chart: `vapi-chart/`. Requires secret `vapi` with `DB_USERNAME` / `DB_PASSWORD`. See chart `values.yaml` notes for MySQL root password consistency.
 
-Use Public Workspace 
+## Contributing
 
-https://www.postman.com/roottusk/workspace/vapi/
+See `CONTRIBUTING.md` for adding Arena challenges.
 
-# Usage
+## License
 
-Browse `http://localhost/vapi/` for Documentation
-
-After Sending requests, refer to the Postman Tests or Environment for Generated Tokens
-
-# Deployment
-
-[Helm](https://helm.sh/) can be used to deploy to a Kubernetes namespace. The chart is in the `vapi-chart` folder. The chart requires one secret named `vapi` with the following values:
-
-```
-DB_PASSWORD: <database password to use>
-DB_USERNAME: <database username to use>
-```
-
-Sample Helm Install Command: `helm upgrade --install vapi ./vapi-chart --values=./vapi-chart/values.yaml`
-
-*** Important *** 
-
-The MYSQL_ROOT_PASSWORD on line 232 in the `values.yaml` must match that on line 184 in order to work. 
-
-# Presented At
-[OWASP 20th Anniversary](https://owasp20thanniversaryevent20.sched.com/event/ll1k)
-
-[Blackhat Europe 2021 Arsenal](https://www.youtube.com/watch?v=7_Q5Rlm7Too)
-
-[HITB Cyberweek 2021, Abu Dhabi, UAE](https://cyberweek.ae/2021/hitb-armory/)
-
-[@Hack, Riyadh, KSA](https://athack.com/speakers?keys=Tushar)
-
-
-# Upcoming
-
-[APISecure.co](https://apisecure.co/)
-
-# Mentions and References
-[1] https://apisecurity.io/issue-132-experian-api-leak-breaches-digitalocean-geico-burp-plugins-vapi-lab/
-
-[2] https://dsopas.github.io/MindAPI/references/
-
-[3] https://dzone.com/articles/api-security-weekly-issue-132
-
-[4] https://owasp.org/www-project-vulnerable-web-applications-directory/
-
-[5] https://github.com/arainho/awesome-api-security
-
-[6] https://portswigger.net/daily-swig/introducing-vapi-an-open-source-lab-environment-to-learn-about-api-security
-
-[7] https://apisecurity.io/issue-169-insecure-api-wordpress-plugin-tesla-3rd-party-vulnerability-introducing-vapi/
-
-# Walkthroughs/Writeups/Videos
-
-[1] https://cyc0rpion.medium.com/exploiting-owasp-top-10-api-vulnerabilities-fb9d4b1dd471 (vAPI 1.0 Writeup)
-
-[2] https://www.youtube.com/watch?v=0F5opL_c5-4&list=PLT1Gj1RmR7vqHK60qS5bpNUeivz4yhmbS (Turkish Language) (vAPI 1.1 Walkthrough)
-
-[3] https://medium.com/@jyotiagarwal3190/roottusk-vapi-writeup-341ec99879c (vAPI 1.1 Writeup)
-
-# Acknowledgements
-
-* The icon and banner uses image from [Flaticon](https://www.flaticon.com/free-icon/bug_190835)
-
+GPL v3 — see `LICENSE`.

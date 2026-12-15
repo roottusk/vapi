@@ -1,7 +1,7 @@
 {
     "name": "nunomaduro/collision",
     "description": "Cli error handling for console/command-line PHP applications.",
-    "keywords": ["console", "command-line", "php", "cli", "error", "handling", "laravel-zero", "laravel", "artisan", "symfony"],
+    "keywords": ["console", "command-line", "php", "cli", "error", "handling", "laravel-zero", "laravel", "artisan", "symfony", "dev"],
     "license": "MIT",
     "support": {
         "issues": "https://github.com/nunomaduro/collision/issues",
@@ -14,25 +14,27 @@
         }
     ],
     "require": {
-        "php": "^7.3 || ^8.0",
-        "facade/ignition-contracts": "^1.0",
-        "filp/whoops": "^2.7.2",
-        "symfony/console": "^5.0"
+        "php": "^8.2.0",
+        "filp/whoops": "^2.19.3",
+        "nunomaduro/termwind": "^2.4.1",
+        "symfony/console": "^7.4.23 || ^8.1.11"
+    },
+    "conflict": {
+        "laravel/framework": "<11.48.0 || >=14.0.0",
+        "phpunit/phpunit": "<11.5.50 || >=14.0.0"
     },
     "require-dev": {
-        "brianium/paratest": "^6.1",
-        "fideloper/proxy": "^4.4.1",
-        "friendsofphp/php-cs-fixer": "^3.0",
-        "fruitcake/laravel-cors": "^2.0.3",
-        "laravel/framework": "^8.0 || ^9.0",
-        "nunomaduro/larastan": "^0.6.2",
-        "nunomaduro/mock-final-classes": "^1.0",
-        "orchestra/testbench": "^6.0 || ^7.0",
-        "phpstan/phpstan": "^0.12.64",
-        "phpunit/phpunit": "^9.5.0"
+        "brianium/paratest": "^7.8.6",
+        "laravel/framework": "^11.57.1 || ^12.72.0 || ^13.40.0",
+        "laravel/pint": "^1.30.4",
+        "larastan/larastan": "^3.14.0",
+        "orchestra/testbench-core": "^9.24.0 || ^10.16.0 || ^11.6.0",
+        "pestphp/pest": "^3.8.7 || ^4.7.8 || ^5.3.5",
+        "sebastian/environment": "^7.2.1 || ^8.1.2 || ^9.3.3"
     },
     "autoload-dev": {
         "psr-4": {
+            "Tests\\Printer\\": "tests/Printer",
             "Tests\\Unit\\": "tests/Unit",
             "Tests\\FakeProgram\\": "tests/FakeProgram",
             "Tests\\": "tests/LaravelApp/tests",
@@ -44,28 +46,41 @@
     "autoload": {
         "psr-4": {
             "NunoMaduro\\Collision\\": "src/"
-        }
+        },
+        "files": [
+            "./src/Adapters/Phpunit/Autoload.php"
+        ]
     },
     "config": {
         "preferred-install": "dist",
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
     },
     "extra": {
         "laravel": {
             "providers": [
                 "NunoMaduro\\Collision\\Adapters\\Laravel\\CollisionServiceProvider"
             ]
+        },
+        "branch-alias": {
+            "dev-8.x": "8.x-dev"
         }
     },
     "scripts": {
-        "lint": "php-cs-fixer fix -v --allow-risky=yes",
+        "post-update-cmd": "@fix:pdo-constant",
+        "fix:pdo-constant": "@php scripts/fix-pdo-constant.php",
+        "lint": "pint -v",
+        "test:lint": "pint --test -v",
         "test:types": "phpstan analyse --ansi",
-        "test:unit": "phpunit --colors=always",
-        "test:lint": "php-cs-fixer fix -v --dry-run --allow-risky=yes",
+        "test:unit:phpunit": "XDEBUG_MODE=coverage phpunit --colors=always",
+        "test:unit:pest": "XDEBUG_MODE=coverage pest --colors=always",
         "test": [
             "@test:lint",
             "@test:types",
-            "@test:unit"
+            "@test:unit:phpunit",
+            "@test:unit:pest"
         ]
     }
 }

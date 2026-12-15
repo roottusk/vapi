@@ -6,15 +6,16 @@ namespace League\CommonMark\Xml;
 
 use League\CommonMark\Environment\EnvironmentInterface;
 use League\CommonMark\Event\DocumentPreRenderEvent;
+use League\CommonMark\Exception\InvalidArgumentException;
 use League\CommonMark\Node\Block\Document;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Node\StringContainerInterface;
 use League\CommonMark\Output\RenderedContent;
 use League\CommonMark\Output\RenderedContentInterface;
-use League\CommonMark\Renderer\MarkdownRendererInterface;
+use League\CommonMark\Renderer\DocumentRendererInterface;
 use League\CommonMark\Util\Xml;
 
-final class XmlRenderer implements MarkdownRendererInterface
+final class XmlRenderer implements DocumentRendererInterface
 {
     private const INDENTATION = '    ';
 
@@ -35,6 +36,10 @@ final class XmlRenderer implements MarkdownRendererInterface
     {
         $this->environment->dispatch(new DocumentPreRenderEvent($document, 'xml'));
 
+        // Indentation is purely cosmetic, so it's capped to keep the output size linear
+        // (rather than quadratic) with respect to the depth of the document.
+        $maxIndent = $this->getMaxIndentationLevel();
+
         $xml = '<?xml version="1.0" encoding="UTF-8"?>';
 
         $indent = 0;
@@ -51,7 +56,7 @@ final class XmlRenderer implements MarkdownRendererInterface
             if ($event->isEntering()) {
                 $attrs = $renderer->getXmlAttributes($node);
 
-                $xml .= "\n" . \str_repeat(self::INDENTATION, $indent);
+                $xml .= "\n" . \str_repeat(self::INDENTATION, \min($indent, $maxIndent));
                 $xml .= self::tag($tagName, $attrs, $selfClosing);
 
                 if ($node instanceof StringContainerInterface) {
@@ -62,12 +67,12 @@ final class XmlRenderer implements MarkdownRendererInterface
                     $xml .= self::tag('/' . $tagName);
                 }
 
-                if (! $closeImmediately && ! $selfClosing) {
+                if (! $closeImmediately) {
                     $indent++;
                 }
             } elseif (! $closeImmediately) {
                 $indent--;
-                $xml .= "\n" . \str_repeat(self::INDENTATION, $indent);
+                $xml .= "\n" . \str_repeat(self::INDENTATION, \min($indent, $maxIndent));
                 $xml .= self::tag('/' . $tagName);
             }
         }
@@ -75,10 +80,15 @@ final class XmlRenderer implements MarkdownRendererInterface
         return new RenderedContent($document, $xml . "\n");
     }
 
+    private function getMaxIndentationLevel(): int
+    {
+        return $this->environment->getConfiguration()->get('xml/max_indentation_level');
+    }
+
     /**
      * @param array<string, string|int|float|bool> $attrs
      */
-    private static function tag(string $name, array $attrs = [], bool $selfClosing = \false): string
+    private static function tag(string $name, array $attrs = [], bool $selfClosing = false): string
     {
         $result = '<' . $name;
         foreach ($attrs as $key => $value) {
@@ -111,8 +121,7 @@ final class XmlRenderer implements MarkdownRendererInterface
             return $value ? 'true' : 'false';
         }
 
-        // @phpstan-ignore-next-line
-        throw new \InvalidArgumentException('$value must be a string, int, float, or bool');
+        throw new InvalidArgumentException('$value must be a string, int, float, or bool');
     }
 
     private function findXmlRenderer(Node $node): XmlNodeRendererInterface

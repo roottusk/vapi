@@ -24,17 +24,16 @@ use Symfony\Component\HttpKernel\KernelEvents;
  */
 class ResponseListener implements EventSubscriberInterface
 {
-    private $charset;
-
-    public function __construct(string $charset)
-    {
-        $this->charset = $charset;
+    public function __construct(
+        private string $charset,
+        private bool $addContentLanguageHeader = false,
+    ) {
     }
 
     /**
      * Filters the Response.
      */
-    public function onKernelResponse(ResponseEvent $event)
+    public function onKernelResponse(ResponseEvent $event): void
     {
         if (!$event->isMainRequest()) {
             return;
@@ -44,6 +43,14 @@ class ResponseListener implements EventSubscriberInterface
 
         if (null === $response->getCharset()) {
             $response->setCharset($this->charset);
+        }
+
+        if ($this->addContentLanguageHeader && !$response->isInformational() && !$response->isEmpty() && !$response->headers->has('Content-Language')) {
+            $response->headers->set('Content-Language', str_replace('_', '-', $event->getRequest()->getLocale()));
+        }
+
+        if ($event->getRequest()->attributes->get('_vary_by_language')) {
+            $response->setVary('Accept-Language', false);
         }
 
         $response->prepare($event->getRequest());

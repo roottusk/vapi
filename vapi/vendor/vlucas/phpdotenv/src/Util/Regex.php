@@ -30,13 +30,11 @@ final class Regex
      * @param string $pattern
      * @param string $subject
      *
-     * @return \GrahamCampbell\ResultType\Result<bool,string>
+     * @return \GrahamCampbell\ResultType\Result<bool, string>
      */
     public static function matches(string $pattern, string $subject)
     {
-        return self::pregAndWrap(static function (string $subject) use ($pattern) {
-            return @\preg_match($pattern, $subject) === 1;
-        }, $subject);
+        return self::wrap(@\preg_match($pattern, $subject) === 1);
     }
 
     /**
@@ -45,30 +43,26 @@ final class Regex
      * @param string $pattern
      * @param string $subject
      *
-     * @return \GrahamCampbell\ResultType\Result<int,string>
+     * @return \GrahamCampbell\ResultType\Result<int<0, max>, string>
      */
-    public static function occurences(string $pattern, string $subject)
+    public static function occurrences(string $pattern, string $subject)
     {
-        return self::pregAndWrap(static function (string $subject) use ($pattern) {
-            return (int) @\preg_match_all($pattern, $subject);
-        }, $subject);
+        return self::wrap((int) @\preg_match_all($pattern, $subject));
     }
 
     /**
      * Perform a preg replace callback, wrapping up the result.
      *
-     * @param string   $pattern
-     * @param callable $callback
-     * @param string   $subject
-     * @param int|null $limit
+     * @param string                     $pattern
+     * @param callable(string[]): string $callback
+     * @param string                     $subject
+     * @param int|null                   $limit
      *
-     * @return \GrahamCampbell\ResultType\Result<string,string>
+     * @return \GrahamCampbell\ResultType\Result<string, string>
      */
-    public static function replaceCallback(string $pattern, callable $callback, string $subject, int $limit = null)
+    public static function replaceCallback(string $pattern, callable $callback, string $subject, ?int $limit = null)
     {
-        return self::pregAndWrap(static function (string $subject) use ($pattern, $callback, $limit) {
-            return (string) @\preg_replace_callback($pattern, $callback, $subject, $limit ?? -1);
-        }, $subject);
+        return self::wrap((string) @\preg_replace_callback($pattern, $callback, $subject, $limit ?? -1));
     }
 
     /**
@@ -77,30 +71,27 @@ final class Regex
      * @param string $pattern
      * @param string $subject
      *
-     * @return \GrahamCampbell\ResultType\Result<string[],string>
+     * @return \GrahamCampbell\ResultType\Result<string[], string>
      */
     public static function split(string $pattern, string $subject)
     {
-        return self::pregAndWrap(static function (string $subject) use ($pattern) {
-            /** @var string[] */
-            return (array) @\preg_split($pattern, $subject);
-        }, $subject);
+        /** @var string[] */
+        $result = (array) @\preg_split($pattern, $subject);
+
+        return self::wrap($result);
     }
 
     /**
-     * Perform a preg operation, wrapping up the result.
+     * Wrap the result of a preg operation.
      *
      * @template V
      *
-     * @param callable(string):V $operation
-     * @param string             $subject
+     * @param V $result
      *
-     * @return \GrahamCampbell\ResultType\Result<V,string>
+     * @return \GrahamCampbell\ResultType\Result<V, string>
      */
-    private static function pregAndWrap(callable $operation, string $subject)
+    private static function wrap($result)
     {
-        $result = $operation($subject);
-
         if (\preg_last_error() !== \PREG_NO_ERROR) {
             return Error::create(\preg_last_error_msg());
         }

@@ -16,58 +16,60 @@ namespace Ramsey\Uuid\Lazy;
 
 use DateTimeInterface;
 use Ramsey\Uuid\Converter\NumberConverterInterface;
+use Ramsey\Uuid\Exception\InvalidUuidStringException;
 use Ramsey\Uuid\Exception\UnsupportedOperationException;
 use Ramsey\Uuid\Fields\FieldsInterface;
-use Ramsey\Uuid\Nonstandard\UuidV6;
 use Ramsey\Uuid\Rfc4122\UuidV1;
+use Ramsey\Uuid\Rfc4122\UuidV6;
 use Ramsey\Uuid\Type\Hexadecimal;
 use Ramsey\Uuid\Type\Integer as IntegerObject;
 use Ramsey\Uuid\UuidFactory;
 use Ramsey\Uuid\UuidInterface;
+use ValueError;
 
 use function assert;
 use function bin2hex;
 use function hex2bin;
+use function preg_match;
+use function sprintf;
 use function str_replace;
+use function strcmp;
+use function strtolower;
 use function substr;
 
 /**
  * Lazy version of a UUID: its format has not been determined yet, so it is mostly only usable for string/bytes
- * conversion. This object optimizes instantiation, serialization and string conversion time, at the cost of
- * increased overhead for more advanced UUID operations.
+ * conversion. This object optimizes instantiation, serialization and string conversion time, at the cost of increased
+ * overhead for more advanced UUID operations.
  *
- * @internal this type is used internally for performance reasons, and is not supposed to be directly referenced
- *           in consumer libraries.
+ * > [!NOTE]
+ * > The {@see FieldsInterface} does not declare methods that deprecated API relies upon: the API has been ported from
+ * > the {@see \Ramsey\Uuid\Uuid} definition, and is deprecated anyway.
  *
- * @psalm-immutable
+ * > [!NOTE]
+ * > The deprecated API from {@see \Ramsey\Uuid\Uuid} is in use here (on purpose): it will be removed once the
+ * > deprecated API is gone from this class too.
  *
- * Note: the {@see FieldsInterface} does not declare methods that deprecated API
- *        relies upon: the API has been ported from the {@see \Ramsey\Uuid\Uuid} definition,
- *        and is deprecated anyway.
- * Note: the deprecated API from {@see \Ramsey\Uuid\Uuid} is in use here (on purpose): it will be removed
- *       once the deprecated API is gone from this class too.
- *
- * @psalm-suppress UndefinedInterfaceMethod
- * @psalm-suppress DeprecatedMethod
+ * @internal this type is used internally for performance reasons and is not supposed to be directly referenced in consumer libraries.
  */
 final class LazyUuidFromString implements UuidInterface
 {
     public const VALID_REGEX = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/ms';
-    /**
-     * @var string
-     * @psalm-var non-empty-string
-     */
-    private $uuid;
-    /** @var UuidInterface|null */
-    private $unwrapped;
 
-    /** @psalm-param non-empty-string $uuid */
-    public function __construct(string $uuid)
+    /**
+     * The factory that builds every wrapped UUID; it is created on first use.
+     */
+    private static ?UuidFactory $factory = null;
+
+    private ?UuidInterface $unwrapped = null;
+
+    /**
+     * @param non-empty-string $uuid
+     */
+    public function __construct(private string $uuid)
     {
-        $this->uuid = $uuid;
     }
 
-    /** @psalm-pure */
     public static function fromBytes(string $bytes): self
     {
         $base16Uuid = bin2hex($bytes);
@@ -91,177 +93,164 @@ final class LazyUuidFromString implements UuidInterface
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * @param string $serialized
-     *
-     * @psalm-param non-empty-string $serialized
+     * @return array{string: non-empty-string}
      */
-    public function unserialize($serialized): void
+    public function __serialize(): array
     {
-        $this->uuid = $serialized;
-    }
-
-    /** @psalm-suppress DeprecatedMethod */
-    public function getNumberConverter(): NumberConverterInterface
-    {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getNumberConverter();
+        return ['string' => $this->uuid];
     }
 
     /**
      * {@inheritDoc}
      *
-     * @psalm-suppress DeprecatedMethod
+     * @param non-empty-string $data
+     *
+     * @throws InvalidUuidStringException if the data is not a UUID string in the standard format
+     */
+    public function unserialize(string $data): void
+    {
+        $uuid = strtolower($data);
+
+        if (preg_match(self::VALID_REGEX, $uuid) !== 1) {
+            throw new InvalidUuidStringException('Invalid UUID string: ' . $data);
+        }
+
+        $this->uuid = $uuid;
+    }
+
+    /**
+     * @param array{string?: non-empty-string} $data
+     */
+    public function __unserialize(array $data): void
+    {
+        // @codeCoverageIgnoreStart
+        if (!isset($data['string'])) {
+            throw new ValueError(sprintf('%s(): Argument #1 ($data) is invalid', __METHOD__));
+        }
+        // @codeCoverageIgnoreEnd
+
+        $this->unserialize($data['string']);
+    }
+
+    public function getNumberConverter(): NumberConverterInterface
+    {
+        return ($this->unwrapped ?? $this->unwrap())->getNumberConverter();
+    }
+
+    /**
+     * @inheritDoc
      */
     public function getFieldsHex(): array
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getFieldsHex();
+        return ($this->unwrapped ?? $this->unwrap())->getFieldsHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getClockSeqHiAndReservedHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getClockSeqHiAndReservedHex();
+        return ($this->unwrapped ?? $this->unwrap())->getClockSeqHiAndReservedHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getClockSeqLowHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getClockSeqLowHex();
+        return ($this->unwrapped ?? $this->unwrap())->getClockSeqLowHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getClockSequenceHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getClockSequenceHex();
+        return ($this->unwrapped ?? $this->unwrap())->getClockSequenceHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getDateTime(): DateTimeInterface
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getDateTime();
+        return ($this->unwrapped ?? $this->unwrap())->getDateTime();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getLeastSignificantBitsHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getLeastSignificantBitsHex();
+        return ($this->unwrapped ?? $this->unwrap())->getLeastSignificantBitsHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getMostSignificantBitsHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getMostSignificantBitsHex();
+        return ($this->unwrapped ?? $this->unwrap())->getMostSignificantBitsHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getNodeHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getNodeHex();
+        return ($this->unwrapped ?? $this->unwrap())->getNodeHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getTimeHiAndVersionHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getTimeHiAndVersionHex();
+        return ($this->unwrapped ?? $this->unwrap())->getTimeHiAndVersionHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getTimeLowHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getTimeLowHex();
+        return ($this->unwrapped ?? $this->unwrap())->getTimeLowHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getTimeMidHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getTimeMidHex();
+        return ($this->unwrapped ?? $this->unwrap())->getTimeMidHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getTimestampHex(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getTimestampHex();
+        return ($this->unwrapped ?? $this->unwrap())->getTimestampHex();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getUrn(): string
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getUrn();
+        return ($this->unwrapped ?? $this->unwrap())->getUrn();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getVariant(): ?int
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getVariant();
+        return ($this->unwrapped ?? $this->unwrap())->getVariant();
     }
 
-    /** @psalm-suppress DeprecatedMethod */
     public function getVersion(): ?int
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getVersion();
+        return ($this->unwrapped ?? $this->unwrap())->getVersion();
     }
 
     public function compareTo(UuidInterface $other): int
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->compareTo($other);
+        return strcmp($this->uuid, $other->toString()) <=> 0;
     }
 
     public function equals(?object $other): bool
     {
-        if (! $other instanceof UuidInterface) {
+        if (!$other instanceof UuidInterface) {
             return false;
         }
 
         return $this->uuid === $other->toString();
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @psalm-suppress MoreSpecificReturnType
-     * @psalm-suppress LessSpecificReturnStatement we know that {@see self::$uuid} is a non-empty string, so
-     *                                             we know that {@see hex2bin} will retrieve a non-empty string too.
-     */
     public function getBytes(): string
     {
-        /** @phpstan-ignore-next-line PHPStan complains that this is not a non-empty-string. */
+        /**
+         * @var non-empty-string
+         * @phpstan-ignore possiblyImpure.functionCall, possiblyImpure.functionCall
+         */
         return (string) hex2bin(str_replace('-', '', $this->uuid));
     }
 
     public function getFields(): FieldsInterface
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getFields();
+        return ($this->unwrapped ?? $this->unwrap())->getFields();
     }
 
     public function getHex(): Hexadecimal
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getHex();
+        return ($this->unwrapped ?? $this->unwrap())->getHex();
     }
 
     public function getInteger(): IntegerObject
     {
-        return ($this->unwrapped ?? $this->unwrap())
-            ->getInteger();
+        return ($this->unwrapped ?? $this->unwrap())->getInteger();
     }
 
     public function toString(): string
@@ -280,232 +269,149 @@ final class LazyUuidFromString implements UuidInterface
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getClockSeqHiAndReserved()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getClockSeqHiAndReserved()}
+     *     and use the arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getClockSeqHiAndReserved(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getClockSeqHiAndReserved()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getClockSeqHiAndReserved()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getClockSeqLow()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getClockSeqLow()} and use
+     *     the arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getClockSeqLow(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getClockSeqLow()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getClockSeqLow()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getClockSeq()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getClockSeq()} and use the
+     *     arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getClockSequence(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getClockSeq()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getClockSeq()->toString());
     }
 
     /**
-     * @deprecated This method will be removed in 5.0.0. There is no direct
-     *     alternative, but the same information may be obtained by splitting
-     *     in half the value returned by {@see UuidInterface::getHex()}.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated This method will be removed in 5.0.0. There is no direct alternative, but the same information may be
+     *     obtained by splitting in half the value returned by {@see UuidInterface::getHex()}.
      */
     public function getLeastSignificantBits(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(substr($instance->getHex()->toString(), 16));
+        return $instance->getNumberConverter()->fromHex(substr($instance->getHex()->toString(), 16));
     }
 
     /**
-     * @deprecated This method will be removed in 5.0.0. There is no direct
-     *     alternative, but the same information may be obtained by splitting
-     *     in half the value returned by {@see UuidInterface::getHex()}.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated This method will be removed in 5.0.0. There is no direct alternative, but the same information may be
+     *     obtained by splitting in half the value returned by {@see UuidInterface::getHex()}.
      */
     public function getMostSignificantBits(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(substr($instance->getHex()->toString(), 0, 16));
+        return $instance->getNumberConverter()->fromHex(substr($instance->getHex()->toString(), 0, 16));
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getNode()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getNode()} and use the
+     *     arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getNode(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getNode()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getNode()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getTimeHiAndVersion()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getTimeHiAndVersion()} and
+     *     use the arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getTimeHiAndVersion(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getTimeHiAndVersion()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getTimeHiAndVersion()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getTimeLow()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getTimeLow()} and use the
+     *     arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getTimeLow(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getTimeLow()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getTimeLow()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getTimeMid()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getTimeMid()} and use the
+     *     arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getTimeMid(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        return $instance->getNumberConverter()
-            ->fromHex(
-                $instance->getFields()
-                    ->getTimeMid()
-                    ->toString()
-            );
+        $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
+
+        return $instance->getNumberConverter()->fromHex($fields->getTimeMid()->toString());
     }
 
     /**
-     * @deprecated Use {@see UuidInterface::getFields()} to get a
-     *     {@see FieldsInterface} instance. If it is a {@see Rfc4122FieldsInterface}
-     *     instance, you may call {@see Rfc4122FieldsInterface::getTimestamp()}
-     *     and use the arbitrary-precision math library of your choice to
-     *     convert it to a string integer.
-     *
-     * @psalm-suppress UndefinedInterfaceMethod
-     * @psalm-suppress DeprecatedMethod
-     * @psalm-suppress MixedArgument
-     * @psalm-suppress MixedMethodCall
+     * @deprecated Use {@see UuidInterface::getFields()} to get a {@see FieldsInterface} instance. If it is a
+     *     {@see Rfc4122FieldsInterface} instance, you may call {@see Rfc4122FieldsInterface::getTimestamp()} and use
+     *     the arbitrary-precision math library of your choice to convert it to a string integer.
      */
     public function getTimestamp(): string
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
+
         $fields = $instance->getFields();
+        assert($fields instanceof \Ramsey\Uuid\Rfc4122\FieldsInterface);
 
         if ($fields->getVersion() !== 1) {
             throw new UnsupportedOperationException('Not a time-based UUID');
         }
 
-        return $instance->getNumberConverter()
-            ->fromHex($fields->getTimestamp()->toString());
+        return $instance->getNumberConverter()->fromHex($fields->getTimestamp()->toString());
     }
 
     public function toUuidV1(): UuidV1
@@ -516,7 +422,9 @@ final class LazyUuidFromString implements UuidInterface
             return $instance;
         }
 
-        assert($instance instanceof UuidV6);
+        if (!$instance instanceof UuidV6) {
+            throw new UnsupportedOperationException('Not a version 1 or version 6 UUID');
+        }
 
         return $instance->toUuidV1();
     }
@@ -525,23 +433,17 @@ final class LazyUuidFromString implements UuidInterface
     {
         $instance = ($this->unwrapped ?? $this->unwrap());
 
-        assert($instance instanceof UuidV6);
+        if (!$instance instanceof UuidV6) {
+            throw new UnsupportedOperationException('Not a version 6 UUID');
+        }
 
         return $instance;
     }
 
-    /**
-     * @psalm-suppress ImpureMethodCall the retrieval of the factory is a clear violation of purity here: this is a
-     *                                  known pitfall of the design of this library, where a value object contains
-     *                                  a mutable reference to a factory. We use a fixed factory here, so the violation
-     *                                  will not have real-world effects, as this object is only instantiated with the
-     *                                  default factory settings/features.
-     * @psalm-suppress InaccessibleProperty property {@see $unwrapped} is used as a cache: we don't expose it to the
-     *                                      outside world, so we should be fine here.
-     */
     private function unwrap(): UuidInterface
     {
-        return $this->unwrapped = (new UuidFactory())
-            ->fromString($this->uuid);
+        self::$factory ??= new UuidFactory();
+
+        return $this->unwrapped = self::$factory->fromString($this->uuid);
     }
 }

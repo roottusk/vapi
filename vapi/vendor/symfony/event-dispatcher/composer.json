@@ -16,31 +16,30 @@
         }
     ],
     "require": {
-        "php": ">=7.2.5",
-        "symfony/deprecation-contracts": "^2.1",
-        "symfony/event-dispatcher-contracts": "^2",
-        "symfony/polyfill-php80": "^1.16"
+        "php": ">=8.4.1",
+        "symfony/deprecation-contracts": "^2.5|^3",
+        "symfony/event-dispatcher-contracts": "^3.8.1"
     },
     "require-dev": {
-        "symfony/dependency-injection": "^4.4|^5.0",
-        "symfony/expression-language": "^4.4|^5.0",
-        "symfony/config": "^4.4|^5.0",
-        "symfony/error-handler": "^4.4|^5.0",
-        "symfony/http-foundation": "^4.4|^5.0",
-        "symfony/service-contracts": "^1.1|^2",
-        "symfony/stopwatch": "^4.4|^5.0",
-        "psr/log": "^1|^2|^3"
+        "psr/log": "^1|^2|^3",
+        "symfony/config": "^7.4|^8.0",
+        "symfony/dependency-injection": "^8.2",
+        "symfony/error-handler": "^7.4|^8.0",
+        "symfony/expression-language": "^7.4|^8.0",
+        "symfony/framework-bundle": "^7.4|^8.0",
+        "symfony/http-foundation": "^7.4|^8.0",
+        "symfony/service-contracts": "^2.5|^3",
+        "symfony/stopwatch": "^7.4|^8.0",
+        "symfony/var-dumper": "^7.4|^8.0"
     },
     "conflict": {
-        "symfony/dependency-injection": "<4.4"
+        "symfony/dependency-injection": "<8.2",
+        "symfony/security-http": "<7.4",
+        "symfony/service-contracts": "<2.5"
     },
     "provide": {
         "psr/event-dispatcher-implementation": "1.0",
-        "symfony/event-dispatcher-implementation": "2.0"
-    },
-    "suggest": {
-        "symfony/dependency-injection": "",
-        "symfony/http-kernel": ""
+        "symfony/event-dispatcher-implementation": "2.0|3.0"
     },
     "autoload": {
         "psr-4": { "Symfony\\Component\\EventDispatcher\\": "" },

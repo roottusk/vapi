@@ -30,14 +30,7 @@ abstract class AbstractOperation implements OperationInterface
     public const NEW_BATCH = 'new';
     public const ALL_BATCH = 'all';
 
-    protected $source;
-    protected $target;
-    protected $result;
-
-    /**
-     * @var array|null The domains affected by this operation
-     */
-    private $domains;
+    protected MessageCatalogue $result;
 
     /**
      * This array stores 'all', 'new' and 'obsolete' messages for all valid domains.
@@ -60,42 +53,49 @@ abstract class AbstractOperation implements OperationInterface
      *
      * @var array The array that stores 'all', 'new' and 'obsolete' messages
      */
-    protected $messages;
+    protected array $messages;
+
+    private array $domains;
 
     /**
      * @throws LogicException
      */
-    public function __construct(MessageCatalogueInterface $source, MessageCatalogueInterface $target)
-    {
+    public function __construct(
+        protected MessageCatalogueInterface $source,
+        protected MessageCatalogueInterface $target,
+    ) {
         if ($source->getLocale() !== $target->getLocale()) {
             throw new LogicException('Operated catalogues must belong to the same locale.');
         }
 
-        $this->source = $source;
-        $this->target = $target;
         $this->result = new MessageCatalogue($source->getLocale());
         $this->messages = [];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getDomains()
+    public function getDomains(): array
     {
-        if (null === $this->domains) {
-            $this->domains = array_values(array_unique(array_merge($this->source->getDomains(), $this->target->getDomains())));
+        if (!isset($this->domains)) {
+            $domains = [];
+            foreach ([$this->source, $this->target] as $catalogue) {
+                foreach ($catalogue->getDomains() as $domain) {
+                    $domains[$domain] = $domain;
+
+                    if ($catalogue->all($domainIcu = $domain.MessageCatalogueInterface::INTL_DOMAIN_SUFFIX)) {
+                        $domains[$domainIcu] = $domainIcu;
+                    }
+                }
+            }
+
+            $this->domains = array_values($domains);
         }
 
         return $this->domains;
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getMessages(string $domain)
+    public function getMessages(string $domain): array
     {
-        if (!\in_array($domain, $this->getDomains())) {
-            throw new InvalidArgumentException(sprintf('Invalid domain: "%s".', $domain));
+        if (!\in_array($domain, $this->getDomains(), true)) {
+            throw new InvalidArgumentException(\sprintf('Invalid domain: "%s".', $domain));
         }
 
         if (!isset($this->messages[$domain][self::ALL_BATCH])) {
@@ -105,13 +105,10 @@ abstract class AbstractOperation implements OperationInterface
         return $this->messages[$domain][self::ALL_BATCH];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getNewMessages(string $domain)
+    public function getNewMessages(string $domain): array
     {
-        if (!\in_array($domain, $this->getDomains())) {
-            throw new InvalidArgumentException(sprintf('Invalid domain: "%s".', $domain));
+        if (!\in_array($domain, $this->getDomains(), true)) {
+            throw new InvalidArgumentException(\sprintf('Invalid domain: "%s".', $domain));
         }
 
         if (!isset($this->messages[$domain][self::NEW_BATCH])) {
@@ -121,13 +118,10 @@ abstract class AbstractOperation implements OperationInterface
         return $this->messages[$domain][self::NEW_BATCH];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getObsoleteMessages(string $domain)
+    public function getObsoleteMessages(string $domain): array
     {
-        if (!\in_array($domain, $this->getDomains())) {
-            throw new InvalidArgumentException(sprintf('Invalid domain: "%s".', $domain));
+        if (!\in_array($domain, $this->getDomains(), true)) {
+            throw new InvalidArgumentException(\sprintf('Invalid domain: "%s".', $domain));
         }
 
         if (!isset($this->messages[$domain][self::OBSOLETE_BATCH])) {
@@ -137,10 +131,7 @@ abstract class AbstractOperation implements OperationInterface
         return $this->messages[$domain][self::OBSOLETE_BATCH];
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function getResult()
+    public function getResult(): MessageCatalogueInterface
     {
         foreach ($this->getDomains() as $domain) {
             if (!isset($this->messages[$domain])) {
@@ -156,19 +147,24 @@ abstract class AbstractOperation implements OperationInterface
      */
     public function moveMessagesToIntlDomainsIfPossible(string $batch = self::ALL_BATCH): void
     {
-        // If MessageFormatter class does not exists, intl domains are not supported.
+        // If MessageFormatter class does not exist, intl domains are not supported.
         if (!class_exists(\MessageFormatter::class)) {
             return;
         }
 
         foreach ($this->getDomains() as $domain) {
-            $intlDomain = $domain.MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
-            switch ($batch) {
-                case self::OBSOLETE_BATCH: $messages = $this->getObsoleteMessages($domain); break;
-                case self::NEW_BATCH: $messages = $this->getNewMessages($domain); break;
-                case self::ALL_BATCH: $messages = $this->getMessages($domain); break;
-                default: throw new \InvalidArgumentException(sprintf('$batch argument must be one of ["%s", "%s", "%s"].', self::ALL_BATCH, self::NEW_BATCH, self::OBSOLETE_BATCH));
+            // the messages of intl domains are moved with the ones of their base domain
+            if (str_ends_with($domain, MessageCatalogueInterface::INTL_DOMAIN_SUFFIX)) {
+                continue;
             }
+
+            $intlDomain = $domain.MessageCatalogueInterface::INTL_DOMAIN_SUFFIX;
+            $messages = match ($batch) {
+                self::OBSOLETE_BATCH => $this->getObsoleteMessages($domain),
+                self::NEW_BATCH => $this->getNewMessages($domain),
+                self::ALL_BATCH => $this->getMessages($domain),
+                default => throw new \InvalidArgumentException(\sprintf('$batch argument must be one of ["%s", "%s", "%s"].', self::ALL_BATCH, self::NEW_BATCH, self::OBSOLETE_BATCH)),
+            };
 
             if (!$messages || (!$this->source->all($intlDomain) && $this->source->all($domain))) {
                 continue;
@@ -179,6 +175,12 @@ abstract class AbstractOperation implements OperationInterface
             $currentMessages = array_diff_key($messages, $result->all($domain));
             $result->replace($currentMessages, $domain);
             $result->replace($allIntlMessages + $messages, $intlDomain);
+
+            foreach ($result->getCatalogueMetadata('', $domain) ?? [] as $key => $value) {
+                if (null === $this->result->getCatalogueMetadata($key, $intlDomain)) {
+                    $result->setCatalogueMetadata($key, $value, $intlDomain);
+                }
+            }
         }
     }
 
@@ -188,5 +190,5 @@ abstract class AbstractOperation implements OperationInterface
      *
      * @param string $domain The domain which the operation will be performed for
      */
-    abstract protected function processDomain(string $domain);
+    abstract protected function processDomain(string $domain): void;
 }

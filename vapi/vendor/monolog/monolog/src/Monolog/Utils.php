@@ -11,32 +11,102 @@
 
 namespace Monolog;
 
+use Monolog\Formatter\FormatterInterface;
+use Monolog\Formatter\WrappingFormatterInterface;
+
 final class Utils
 {
     const DEFAULT_JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR;
 
+    /** @var array<class-string, array<string, true>> */
+    private static array $sensitiveParameterNames = [];
+
     public static function getClass(object $object): string
     {
-        $class = \get_class($object);
+        return self::getClassName(\get_class($object));
+    }
 
-        if (false === ($pos = \strpos($class, "@anonymous\0"))) {
+    /**
+     * Strips the declaration site PHP appends to anonymous class names after a NUL byte
+     *
+     * Takes the name rather than the object because stack trace frames only carry the string.
+     *
+     * @param class-string $class
+     */
+    public static function getClassName(string $class): string
+    {
+        if (false === ($pos = strpos($class, "@anonymous\0"))) {
             return $class;
         }
 
-        if (false === ($parent = \get_parent_class($class))) {
-            return \substr($class, 0, $pos + 10);
+        if (false === ($parent = get_parent_class($class))) {
+            return substr($class, 0, $pos + 10);
         }
 
         return $parent . '@anonymous';
     }
 
+    /**
+     * Returns the names of the constructor parameters of a class which are marked #[SensitiveParameter]
+     *
+     * The attribute can only target parameters, and PHP does not copy it over to the promoted
+     * property, so the constructor signature is the only place it can be found. Non-promoted
+     * parameters are included too, to be matched by name against the object's properties, as
+     * assigning a sensitive parameter to a same-named property is just as common.
+     *
+     * Results are cached per class as the reflection cost is otherwise prohibitive.
+     *
+     * @param  class-string        $class
+     * @return array<string, true> Set of parameter names, to be used with isset()
+     */
+    public static function getSensitiveParameterNames(string $class): array
+    {
+        if (isset(self::$sensitiveParameterNames[$class])) {
+            return self::$sensitiveParameterNames[$class];
+        }
+
+        $names = [];
+        try {
+            $constructor = (new \ReflectionClass($class))->getConstructor();
+            if (null !== $constructor) {
+                foreach ($constructor->getParameters() as $parameter) {
+                    // filtering by name and not IS_INSTANCEOF on purpose, so this keeps working
+                    // on PHP < 8.2 where the attribute class does not exist yet
+                    if (\count($parameter->getAttributes(\SensitiveParameter::class)) > 0) {
+                        $names[$parameter->getName()] = true;
+                    }
+                }
+            }
+        } catch (\ReflectionException) {
+            // class is not loadable, nothing we can do
+        }
+
+        return self::$sensitiveParameterNames[$class] = $names;
+    }
+
+    /**
+     * Resolves a chain of formatter decorators down to the formatter doing the actual work
+     *
+     * Useful for handlers which only accept one specific formatter, to let them accept it
+     * wrapped in a decorator like the RedactingFormatter.
+     */
+    public static function unwrapFormatter(FormatterInterface $formatter): FormatterInterface
+    {
+        // bounded in case a decorator ends up wrapping itself
+        for ($i = 0; $i < 10 && $formatter instanceof WrappingFormatterInterface; $i++) {
+            $formatter = $formatter->getWrappedFormatter();
+        }
+
+        return $formatter;
+    }
+
     public static function substr(string $string, int $start, ?int $length = null): string
     {
-        if (extension_loaded('mbstring')) {
+        if (\extension_loaded('mbstring')) {
             return mb_strcut($string, $start, $length);
         }
 
-        return substr($string, $start, (null === $length) ? strlen($string) : $length);
+        return substr($string, $start, (null === $length) ? \strlen($string) : $length);
     }
 
     /**
@@ -119,10 +189,10 @@ final class Utils
             self::throwEncodeError($code, $data);
         }
 
-        if (is_string($data)) {
+        if (\is_string($data)) {
             self::detectAndCleanUtf8($data);
-        } elseif (is_array($data)) {
-            array_walk_recursive($data, array('Monolog\Utils', 'detectAndCleanUtf8'));
+        } elseif (\is_array($data)) {
+            array_walk_recursive($data, ['Monolog\Utils', 'detectAndCleanUtf8']);
         } else {
             self::throwEncodeError($code, $data);
         }
@@ -141,51 +211,21 @@ final class Utils
     }
 
     /**
-     * @internal
-     */
-    public static function pcreLastErrorMessage(int $code): string
-    {
-        if (PHP_VERSION_ID >= 80000) {
-            return preg_last_error_msg();
-        }
-
-        $constants = (get_defined_constants(true))['pcre'];
-        $constants = array_filter($constants, function ($key) {
-            return substr($key, -6) == '_ERROR';
-        }, ARRAY_FILTER_USE_KEY);
-
-        $constants = array_flip($constants);
-
-        return $constants[$code] ?? 'UNDEFINED_ERROR';
-    }
-
-    /**
      * Throws an exception according to a given code with a customized message
      *
      * @param  int               $code return code of json_last_error function
      * @param  mixed             $data data that was meant to be encoded
      * @throws \RuntimeException
-     *
-     * @return never
      */
-    private static function throwEncodeError(int $code, $data): void
+    private static function throwEncodeError(int $code, $data): never
     {
-        switch ($code) {
-            case JSON_ERROR_DEPTH:
-                $msg = 'Maximum stack depth exceeded';
-                break;
-            case JSON_ERROR_STATE_MISMATCH:
-                $msg = 'Underflow or the modes mismatch';
-                break;
-            case JSON_ERROR_CTRL_CHAR:
-                $msg = 'Unexpected control character found';
-                break;
-            case JSON_ERROR_UTF8:
-                $msg = 'Malformed UTF-8 characters, possibly incorrectly encoded';
-                break;
-            default:
-                $msg = 'Unknown error';
-        }
+        $msg = match ($code) {
+            JSON_ERROR_DEPTH => 'Maximum stack depth exceeded',
+            JSON_ERROR_STATE_MISMATCH => 'Underflow or the modes mismatch',
+            JSON_ERROR_CTRL_CHAR => 'Unexpected control character found',
+            JSON_ERROR_UTF8 => 'Malformed UTF-8 characters, possibly incorrectly encoded',
+            default => 'Unknown error',
+        };
 
         throw new \RuntimeException('JSON encoding failed: '.$msg.'. Encoding: '.var_export($data, true));
     }
@@ -207,17 +247,20 @@ final class Utils
      */
     private static function detectAndCleanUtf8(&$data): void
     {
-        if (is_string($data) && !preg_match('//u', $data)) {
+        if (\is_string($data) && preg_match('//u', $data) !== 1) {
             $data = preg_replace_callback(
                 '/[\x80-\xFF]+/',
-                function ($m) {
-                    return utf8_encode($m[0]);
+                function (array $m): string {
+                    return \function_exists('mb_convert_encoding')
+                        ? mb_convert_encoding($m[0], 'UTF-8', 'ISO-8859-1')
+                        : (\function_exists('utf8_encode') ? utf8_encode($m[0]) : '');
                 },
                 $data
             );
-            if (!is_string($data)) {
+            if (!\is_string($data)) {
                 $pcreErrorCode = preg_last_error();
-                throw new \RuntimeException('Failed to preg_replace_callback: ' . $pcreErrorCode . ' / ' . self::pcreLastErrorMessage($pcreErrorCode));
+
+                throw new \RuntimeException('Failed to preg_replace_callback: ' . $pcreErrorCode . ' / ' . preg_last_error_msg());
             }
             $data = str_replace(
                 ['¤', '¦', '¨', '´', '¸', '¼', '½', '¾'],
@@ -225,5 +268,60 @@ final class Utils
                 $data
             );
         }
+    }
+
+    /**
+     * Converts a string with a valid 'memory_limit' format, to bytes.
+     *
+     * @param  string|false $val
+     * @return int|false    Returns an integer representing bytes. Returns FALSE in case of error.
+     */
+    public static function expandIniShorthandBytes($val)
+    {
+        if (!\is_string($val)) {
+            return false;
+        }
+
+        // support -1
+        if ((int) $val < 0) {
+            return (int) $val;
+        }
+
+        if (!(bool) preg_match('/^\s*(?<val>\d+)(?:\.\d+)?\s*(?<unit>[gmk]?)\s*$/i', $val, $match)) {
+            return false;
+        }
+
+        $val = (int) $match['val'];
+        switch (strtolower($match['unit'])) {
+            case 'g':
+                $val *= 1024;
+                // no break
+            case 'm':
+                $val *= 1024;
+                // no break
+            case 'k':
+                $val *= 1024;
+        }
+
+        return $val;
+    }
+
+    public static function getRecordMessageForException(LogRecord $record): string
+    {
+        $context = '';
+        $extra = '';
+
+        try {
+            if (\count($record->context) > 0) {
+                $context = "\nContext: " . json_encode($record->context, JSON_THROW_ON_ERROR);
+            }
+            if (\count($record->extra) > 0) {
+                $extra = "\nExtra: " . json_encode($record->extra, JSON_THROW_ON_ERROR);
+            }
+        } catch (\Throwable $e) {
+            // noop
+        }
+
+        return "\nThe exception occurred while attempting to log: " . $record->message . $context . $extra;
     }
 }

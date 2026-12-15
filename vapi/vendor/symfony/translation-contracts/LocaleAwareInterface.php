@@ -11,12 +11,15 @@
 
 namespace Symfony\Contracts\Translation;
 
+/**
+ * Gets and sets the current locale.
+ */
 interface LocaleAwareInterface
 {
     /**
      * Sets the current locale.
      *
-     * @param string $locale The locale
+     * @return void
      *
      * @throws \InvalidArgumentException If the locale contains invalid characters
      */
@@ -24,8 +27,6 @@ interface LocaleAwareInterface
 
     /**
      * Returns the current locale.
-     *
-     * @return string The locale
      */
-    public function getLocale();
+    public function getLocale(): string;
 }

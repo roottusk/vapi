@@ -1,160 +1,286 @@
-<?php
+<?php declare(strict_types=1);
 
 /**
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
-declare(strict_types=1);
-
 namespace Nette\Schema\Elements;
 
 use Nette;
-use Nette\Schema\Context;
-use Nette\Schema\DynamicParameter;
-use Nette\Schema\Helpers;
-use Nette\Schema\Schema;
+use Nette\Schema\{Context, DynamicParameter, Helpers, Kind, MergeMode, Message, Schema, TypeExpression};
+use Nette\Utils\Validators;
+use function array_key_exists, is_array, is_int, is_string;
+use const INF;
 
 
-final class Type implements Schema
+class Type implements Schema
 {
 	use Base;
-	use Nette\SmartObject;
 
-	/** @var string */
-	private $type;
+	private ?Schema $itemsValue = null;
+	private ?Schema $itemsKey = null;
 
-	/** @var Schema|null for arrays */
-	private $itemsValue;
-
-	/** @var Schema|null for arrays */
-	private $itemsKey;
-
-	/** @var array{?float, ?float} */
-	private $range = [null, null];
-
-	/** @var string|null */
-	private $pattern;
-
-	/** @var bool */
-	private $merge = true;
+	/** @var array{int|float|null, int|float|null} */
+	private array $range = [null, null];
+	private ?string $pattern = null;
+	private bool $merge = true;
+	private ?MergeMode $mergeMode = null;
 
 
-	public function __construct(string $type)
-	{
-		static $defaults = ['list' => [], 'array' => []];
-		$this->type = $type;
+	public function __construct(
+		private string $type,
+	) {
+		$defaults = ['list' => [], 'array' => []];
 		$this->default = strpos($type, '[]') ? [] : $defaults[$type] ?? null;
 	}
 
 
-	public function nullable(): self
+	/**
+	 * Allows the value to be null in addition to the declared type.
+	 */
+	public function nullable(): static
 	{
 		$this->type = 'null|' . $this->type;
 		return $this;
 	}
 
 
-	public function mergeDefaults(bool $state = true): self
+	/**
+	 * Controls whether the default value is merged with the input array (enabled by default).
+	 */
+	public function mergeDefaults(bool $state = true): static
 	{
+		$this->unionDeprecated('mergeDefaults');
 		$this->merge = $state;
 		return $this;
 	}
 
 
-	public function dynamic(): self
+	/** @internal */
+	protected function mergeMode(MergeMode $mode): static
+	{
+		$this->mergeMode = $mode;
+		return $this;
+	}
+
+
+	/**
+	 * Allows the value to be a DynamicParameter, which is recorded for deferred validation.
+	 */
+	public function dynamic(): static
 	{
 		$this->type = DynamicParameter::class . '|' . $this->type;
 		return $this;
 	}
 
 
-	public function min(?float $min): self
+	public function min(int|float|null $min): static
 	{
+		$this->unionDeprecated('min');
 		$this->range[0] = $min;
 		return $this;
 	}
 
 
-	public function max(?float $max): self
+	public function max(int|float|null $max): static
 	{
+		$this->unionDeprecated('max');
 		$this->range[1] = $max;
 		return $this;
 	}
 
 
 	/**
-	 * @param  string|Schema  $type
 	 * @internal  use arrayOf() or listOf()
 	 */
-	public function items($valueType = 'mixed', $keyType = null): self
+	public function items(string|Schema $valueType = 'mixed', string|Schema|null $keyType = null): static
 	{
+		$this->unionDeprecated('items');
 		$this->itemsValue = $valueType instanceof Schema
 			? $valueType
-			: new self($valueType);
+			: Nette\Schema\Expect::type($valueType);
 		$this->itemsKey = $keyType instanceof Schema || $keyType === null
 			? $keyType
-			: new self($keyType);
+			: Nette\Schema\Expect::type($keyType);
 		return $this;
 	}
 
 
-	public function pattern(?string $pattern): self
+	/**
+	 * Sets a regex pattern the string value must match entirely (anchored to start and end).
+	 */
+	public function pattern(?string $pattern): static
 	{
+		$this->unionDeprecated('pattern');
 		$this->pattern = $pattern;
 		return $this;
+	}
+
+
+	/**
+	 * A union of kinds ('int|string') becomes anyOf() in the next major and takes no options of its own;
+	 * they belong to the variants: anyOf(Expect::int()->min(1), Expect::string()->min(1)).
+	 */
+	private function unionDeprecated(string $option): void
+	{
+		if (static::class === self::class && $this->getParsed()['kind'] === Kind::Union) {
+			trigger_error(
+				"$option() on the union '$this->type' is deprecated, give it to the variants of anyOf() instead.",
+				E_USER_DEPRECATED,
+			);
+		}
+	}
+
+
+	/********************* inspection ****************d*g**/
+
+
+	/**
+	 * Reports what the type accepts as a plain array (see TypeExpression::parse()); min(), max(), pattern()
+	 * and items() narrow every variant they apply to, child schemas are reported as they are.
+	 * @return array<string, mixed>
+	 * @internal
+	 */
+	public function describe(): array
+	{
+		return $this->narrow($this->getParsed()) + $this->describeBase();
+	}
+
+
+	/**
+	 * The parsed expression; 'kind', 'nullable', 'dynamic' and the keys of the kind.
+	 * @return array<string, mixed>
+	 */
+	protected function getParsed(): array
+	{
+		return TypeExpression::parse($this->type);
+	}
+
+
+	/**
+	 * Puts min(), max(), pattern() and items() into every variant of the parsed expression that has the key.
+	 * @param  array<string, mixed>  $item
+	 * @return array<string, mixed>
+	 */
+	private function narrow(array $item): array
+	{
+		if ($item['kind'] === Kind::Union) {
+			$item['variants'] = array_map($this->narrow(...), $item['variants']);
+		}
+		if (array_key_exists('min', $item)) { // both bounds are checked, so the tighter one holds
+			$item['min'] = $this->range[0] === null ? $item['min'] : max($this->range[0], $item['min'] ?? -INF);
+			$item['max'] = $this->range[1] === null ? $item['max'] : min($this->range[1], $item['max'] ?? INF);
+		}
+		if (array_key_exists('pattern', $item)) {
+			$item['pattern'] = $this->pattern ?? $item['pattern'];
+		}
+		if (array_key_exists('items', $item)) {
+			$item['items'] = $this->itemsValue ?? $item['items'];
+			$item['keys'] = $this->itemsKey ?? $item['keys'];
+		}
+		return $item;
 	}
 
 
 	/********************* processing ****************d*g**/
 
 
-	public function normalize($value, Context $context)
+	public function normalize(mixed $value, Context $context): mixed
 	{
-		if ($prevent = (is_array($value) && isset($value[Helpers::PREVENT_MERGING]))) {
-			unset($value[Helpers::PREVENT_MERGING]);
+		if ($prevent = (is_array($value) && isset($value[Helpers::PreventMerging]))) {
+			unset($value[Helpers::PreventMerging]);
 		}
 
 		$value = $this->doNormalize($value, $context);
-		if (is_array($value) && $this->itemsValue) {
-			$res = [];
-			foreach ($value as $key => $val) {
-				$context->path[] = $key;
-				$context->isKey = true;
-				$key = $this->itemsKey
-					? $this->itemsKey->normalize($key, $context)
-					: $key;
-				$context->isKey = false;
-				$res[$key] = $this->itemsValue->normalize($val, $context);
-				array_pop($context->path);
-			}
-			$value = $res;
+		if (is_array($value)) {
+			$value = $this->normalizeItems($value, $context);
 		}
+
 		if ($prevent && is_array($value)) {
-			$value[Helpers::PREVENT_MERGING] = true;
+			$value[Helpers::PreventMerging] = true;
 		}
+
 		return $value;
 	}
 
 
-	public function merge($value, $base)
+	/**
+	 * @param  array<mixed>  $value
+	 * @return array<mixed>
+	 * @internal
+	 */
+	protected function normalizeItems(array $value, Context $context): array
 	{
-		if (is_array($value) && isset($value[Helpers::PREVENT_MERGING])) {
-			unset($value[Helpers::PREVENT_MERGING]);
+		if (!$this->itemsValue) {
 			return $value;
 		}
-		if (is_array($value) && is_array($base) && $this->itemsValue) {
-			$index = 0;
+
+		$res = [];
+		foreach ($value as $key => $val) {
+			$context->path[] = $key;
+			$context->isKey = true;
+			$key = $this->itemsKey
+				? $this->itemsKey->normalize($key, $context)
+				: $key;
+			if (!is_int($key) && !is_string($key)) {
+				$context->addError(
+					'The %label% %path% expects to be int|string, %value% given.',
+					Message::TypeMismatch,
+					['value' => $key, 'expected' => 'int|string'],
+				);
+				$context->isKey = false;
+				array_pop($context->path);
+				continue;
+			}
+
+			$context->isKey = false;
+			$res[$key] = $this->itemsValue->normalize($val, $context);
+			array_pop($context->path);
+		}
+
+		return $res;
+	}
+
+
+	public function merge(mixed $value, mixed $base): mixed
+	{
+		if (is_array($value) && isset($value[Helpers::PreventMerging])) {
+			unset($value[Helpers::PreventMerging]);
+			return $value;
+		}
+
+		if ($this->mergeWith) {
+			return ($this->mergeWith)($value, $base);
+		}
+
+		return $this->mergeValues($value, $base);
+	}
+
+
+	/**
+	 * Without a mode, an array without described items merges deeply.
+	 * @internal
+	 */
+	protected function mergeValues(mixed $value, mixed $base): mixed
+	{
+		if ($this->mergeMode === MergeMode::Replace) {
+			return $value;
+		}
+
+		if (is_array($value) && is_array($base) && ($this->itemsValue || $this->mergeMode)) {
+			$index = $this->mergeMode === MergeMode::OverwriteKeys ? null : 0;
 			foreach ($value as $key => $val) {
 				if ($key === $index) {
 					$base[] = $val;
 					$index++;
 				} else {
-					$base[$key] = array_key_exists($key, $base)
+					$base[$key] = array_key_exists($key, $base) && $this->itemsValue
 						? $this->itemsValue->merge($val, $base[$key])
 						: $val;
 				}
 			}
+
 			return $base;
 		}
 
@@ -162,60 +288,72 @@ final class Type implements Schema
 	}
 
 
-	public function complete($value, Context $context)
+	public function complete(mixed $value, Context $context): mixed
 	{
 		$merge = $this->merge;
-		if (is_array($value) && isset($value[Helpers::PREVENT_MERGING])) {
-			unset($value[Helpers::PREVENT_MERGING]);
+		if (is_array($value) && isset($value[Helpers::PreventMerging])) {
+			unset($value[Helpers::PreventMerging]);
 			$merge = false;
 		}
 
-		if ($value === null && is_array($this->default)) {
+		if ($value === null && is_array($this->default) && !Validators::is(null, $this->type) && $context->keepNullAt !== $context->path) {
 			$value = []; // is unable to distinguish null from array in NEON
 		}
 
 		$this->doDeprecation($context);
 
-		if (!$this->doValidate($value, $this->type, $context)
-			|| !$this->doValidateRange($value, $this->range, $context, $this->type)
-		) {
-			return;
+		$isOk = $context->createChecker();
+		Helpers::validateType($value, $this->type, $context);
+		$isOk() && Helpers::validateRange($value, $this->range, $context, $this->type);
+		$isOk() && $value !== null && $this->pattern !== null && Helpers::validatePattern($value, $this->pattern, $context);
+		$isOk() && is_array($value) && $this->validateItems($value, $context);
+		$isOk() && $merge && $value !== null && $value = Helpers::merge($value, $this->default);
+		$isOk() && $value = $this->doTransform($value, $context);
+		if (!$isOk()) {
+			return null;
 		}
 
-		if ($value !== null && $this->pattern !== null && !preg_match("\x01^(?:$this->pattern)$\x01Du", $value)) {
-			$context->addError(
-				"The %label% %path% expects to match pattern '%pattern%', %value% given.",
-				Nette\Schema\Message::PATTERN_MISMATCH,
-				['value' => $value, 'pattern' => $this->pattern]
-			);
-			return;
-		}
-
-		if ($value instanceof DynamicParameter) {
+		if ($value instanceof DynamicParameter && $this->type !== DynamicParameter::class) {
 			$expected = $this->type . ($this->range === [null, null] ? '' : ':' . implode('..', $this->range));
-			$context->dynamics[] = [$value, str_replace(DynamicParameter::class . '|', '', $expected)];
+			$context->dynamics[] = [$value, str_replace(DynamicParameter::class . '|', '', $expected), $context->path];
+		}
+		return $value;
+	}
+
+
+	/**
+	 * @param  array<mixed>  $value
+	 * @internal
+	 */
+	protected function validateItems(array &$value, Context $context): void
+	{
+		if (!($itemsValue = $this->itemsValue)) {
+			return;
 		}
 
-		if ($this->itemsValue) {
-			$errCount = count($context->errors);
-			$res = [];
-			foreach ($value as $key => $val) {
-				$context->path[] = $key;
-				$context->isKey = true;
-				$key = $this->itemsKey ? $this->itemsKey->complete($key, $context) : $key;
-				$context->isKey = false;
-				$res[$key] = $this->itemsValue->complete($val, $context);
-				array_pop($context->path);
+		$res = [];
+		foreach ($value as $key => $val) {
+			$context->path[] = $key;
+			$context->isKey = true;
+			$isKeyOk = $context->createChecker();
+			$key = $this->itemsKey ? $this->itemsKey->complete($key, $context) : $key;
+			if ($isKeyOk() && !is_int($key) && !is_string($key)) {
+				$context->addError(
+					'The %label% %path% expects to be int|string, %value% given.',
+					Message::TypeMismatch,
+					['value' => $key, 'expected' => 'int|string'],
+				);
 			}
-			if (count($context->errors) > $errCount) {
-				return null;
-			}
-			$value = $res;
-		}
 
-		if ($merge) {
-			$value = Helpers::merge($value, $this->default);
+			$context->isKey = false;
+			$keyOk = $isKeyOk();
+			$val = $itemsValue->complete($val, $context);
+			if ($keyOk) {
+				$res[$key] = $val;
+			}
+
+			array_pop($context->path);
 		}
-		return $this->doFinalize($value, $context);
+		$value = $res;
 	}
 }

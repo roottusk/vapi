@@ -18,60 +18,71 @@ use Symfony\Component\Cache\Marshaller\MarshallerInterface;
  */
 class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
 {
-    private $handler;
-    private $marshaller;
-
-    public function __construct(AbstractSessionHandler $handler, MarshallerInterface $marshaller)
-    {
-        $this->handler = $handler;
-        $this->marshaller = $marshaller;
+    public function __construct(
+        private AbstractSessionHandler $handler,
+        private MarshallerInterface $marshaller,
+    ) {
     }
 
-    /**
-     * @return bool
-     */
-    public function open($savePath, $name)
+    public function __serialize(): array
+    {
+        throw new \BadMethodCallException('Cannot serialize '.__CLASS__);
+    }
+
+    public function __unserialize(array $data): void
+    {
+        throw new \BadMethodCallException('Cannot unserialize '.__CLASS__);
+    }
+
+    public function open(string $savePath, string $name): bool
     {
         return $this->handler->open($savePath, $name);
     }
 
-    /**
-     * @return bool
-     */
-    public function close()
+    public function close(): bool
     {
         return $this->handler->close();
     }
 
     /**
-     * @return bool
+     * @return string
      */
-    public function destroy($sessionId)
+    public function create_sid()
+    {
+        return session_create_id() ?: throw new \RuntimeException('Unable to create a session ID.');
+    }
+
+    public function destroy(#[\SensitiveParameter] string $sessionId): bool
     {
         return $this->handler->destroy($sessionId);
     }
 
-    /**
-     * @return bool
-     */
-    public function gc($maxlifetime)
+    public function gc(int $maxlifetime): int|false
     {
         return $this->handler->gc($maxlifetime);
     }
 
-    /**
-     * @return string
-     */
-    public function read($sessionId)
+    public function read(#[\SensitiveParameter] string $sessionId): string|false
     {
-        return $this->marshaller->unmarshall($this->handler->read($sessionId));
+        if (false === $data = $this->handler->read($sessionId)) {
+            return false;
+        }
+
+        try {
+            return $this->marshaller->unmarshall($data);
+        } catch (\DomainException $e) {
+            // data that cannot be unmarshalled is treated as a missing session, as PHP does with data it cannot decode
+            return '';
+        }
     }
 
-    /**
-     * @return bool
-     */
-    public function write($sessionId, $data)
+    public function write(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
+        // empty data must reach the inner handler unchanged so that it destroys the session
+        if ('' === $data || (\function_exists('igbinary_serialize') && igbinary_serialize([]) === $data)) {
+            return $this->handler->write($sessionId, $data);
+        }
+
         $failed = [];
         $marshalledData = $this->marshaller->marshall(['data' => $data], $failed);
 
@@ -82,18 +93,12 @@ class MarshallingSessionHandler implements \SessionHandlerInterface, \SessionUpd
         return $this->handler->write($sessionId, $marshalledData['data']);
     }
 
-    /**
-     * @return bool
-     */
-    public function validateId($sessionId)
+    public function validateId(#[\SensitiveParameter] string $sessionId): bool
     {
         return $this->handler->validateId($sessionId);
     }
 
-    /**
-     * @return bool
-     */
-    public function updateTimestamp($sessionId, $data)
+    public function updateTimestamp(#[\SensitiveParameter] string $sessionId, string $data): bool
     {
         return $this->handler->updateTimestamp($sessionId, $data);
     }

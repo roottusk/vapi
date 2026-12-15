@@ -1,143 +1,333 @@
 <?php
 
 /**
- * Mockery
+ * Mockery (https://docs.mockery.io/en/stable/)
  *
- * LICENSE
- *
- * This source file is subject to the new BSD license that is bundled
- * with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://github.com/padraic/mockery/blob/master/LICENSE
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to padraic@php.net so we can send you a copy immediately.
- *
- * @category   Mockery
- * @package    Mockery
- * @copyright  Copyright (c) 2017 Dave Marshall https://github.com/davedevelopment
- * @license    http://github.com/padraic/mockery/blob/master/LICENSE New BSD License
+ * @copyright https://github.com/mockery/mockery/blob/HEAD/COPYRIGHT.md
+ * @license   https://github.com/mockery/mockery/blob/HEAD/LICENSE BSD 3-Clause License
+ * @see       https://github.com/mockery/mockery for the canonical source repository
  */
 
 namespace Mockery;
 
-/**
- * @internal
- */
+use InvalidArgumentException;
+use ReflectionClass;
+use ReflectionIntersectionType;
+use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionType;
+use ReflectionUnionType;
+
+use const PHP_VERSION_ID;
+
+use function array_diff;
+use function array_intersect;
+use function array_map;
+use function array_merge;
+use function get_debug_type;
+use function implode;
+use function in_array;
+use function method_exists;
+use function sprintf;
+use function strpos;
+use function strtolower;
+
 class Reflector
 {
     /**
-     * Determine if the parameter is typed as an array.
+     * List of built-in types.
      *
-     * @param \ReflectionParameter $param
-     *
-     * @return bool
+     * @var list<string>
      */
-    public static function isArray(\ReflectionParameter $param)
-    {
-        $type = $param->getType();
+    public const BUILTIN_TYPES = ['array', 'bool', 'int', 'float', 'null', 'object', 'string'];
 
-        return $type instanceof \ReflectionNamedType && $type->getName();
+    /**
+     * List of reserved words.
+     *
+     * @var list<string>
+     */
+    public const RESERVED_WORDS = [
+        'bool',
+        'true',
+        'false',
+        'float',
+        'int',
+        'iterable',
+        'mixed',
+        'never',
+        'null',
+        'object',
+        'string',
+        'void'
+    ];
+
+    /**
+     * Iterable.
+     *
+     * @var list<string>
+     */
+    private const ITERABLE = ['iterable'];
+
+    /**
+     * Traversable array.
+     *
+     * @var list<string>
+     */
+    private const TRAVERSABLE_ARRAY = ['\Traversable', 'array'];
+
+    /**
+     * Compute the string representation for the return type.
+     *
+     * @param  bool        $withoutNullable
+     * @return null|string
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function getReturnType(ReflectionMethod $method, $withoutNullable = false)
+    {
+        $type = $method->getReturnType();
+
+        if (! $type instanceof ReflectionType && method_exists($method, 'getTentativeReturnType')) {
+            $type = $method->getTentativeReturnType();
+        }
+
+        if (! $type instanceof ReflectionType) {
+            return null;
+        }
+
+        $typeHint = self::getTypeFromReflectionType($type, $method->getDeclaringClass());
+
+        return (! $withoutNullable && $type->allowsNull()) ? self::formatNullableType($typeHint) : $typeHint;
+    }
+
+    /**
+     * Compute the string representation for the simplest return type.
+     *
+     * @return null|string
+     */
+    public static function getSimplestReturnType(ReflectionMethod $method)
+    {
+        $type = $method->getReturnType();
+
+        if (! $type instanceof ReflectionType && method_exists($method, 'getTentativeReturnType')) {
+            $type = $method->getTentativeReturnType();
+        }
+
+        if (! $type instanceof ReflectionType || $type->allowsNull()) {
+            return null;
+        }
+
+        $typeInformation = self::getTypeInformation($type, $method->getDeclaringClass());
+
+        // return the first primitive type hint
+        foreach ($typeInformation as $info) {
+            if ($info['isPrimitive']) {
+                return $info['typeHint'];
+            }
+        }
+
+        // if no primitive type, return the first type
+        foreach ($typeInformation as $info) {
+            return $info['typeHint'];
+        }
+
+        return null;
     }
 
     /**
      * Compute the string representation for the paramater type.
      *
-     * @param \ReflectionParameter $param
-     * @param bool $withoutNullable
+     * @param  bool        $withoutNullable
+     * @return null|string
      *
-     * @return string|null
+     * @throws InvalidArgumentException
      */
-    public static function getTypeHint(\ReflectionParameter $param, $withoutNullable = false)
+    public static function getTypeHint(ReflectionParameter $param, $withoutNullable = false)
     {
-        if (!$param->hasType()) {
+        if (! $param->hasType()) {
             return null;
         }
 
         $type = $param->getType();
         $declaringClass = $param->getDeclaringClass();
-        $typeHint = self::typeToString($type, $declaringClass);
+        $typeHint = self::getTypeFromReflectionType($type, $declaringClass);
 
-        return (!$withoutNullable && $type->allowsNull()) ? self::formatNullableType($typeHint) : $typeHint;
+        return (! $withoutNullable && $type->allowsNull()) ? self::formatNullableType($typeHint) : $typeHint;
     }
 
     /**
-     * Compute the string representation for the return type.
+     * Determine if the parameter is typed as an array.
      *
-     * @param \ReflectionParameter $param
-     * @param bool $withoutNullable
-     *
-     * @return string|null
+     * @return bool
      */
-    public static function getReturnType(\ReflectionMethod $method, $withoutNullable = false)
+    public static function isArray(ReflectionParameter $param)
     {
-        if (!$method->hasReturnType()) {
-            return null;
+        $type = $param->getType();
+
+        return $type instanceof ReflectionNamedType && $type->getName();
+    }
+
+    /**
+     * Determine if the given type is a reserved word.
+     */
+    public static function isReservedWord(string $type): bool
+    {
+        return in_array(strtolower($type), self::RESERVED_WORDS, true);
+    }
+
+    /**
+     * Format the given type as a nullable type.
+     */
+    private static function formatNullableType(string $typeHint): string
+    {
+        if ('mixed' === $typeHint) {
+            return $typeHint;
         }
 
-        $type = $method->getReturnType();
-        $declaringClass = $method->getDeclaringClass();
-        $typeHint = self::typeToString($type, $declaringClass);
+        if (strpos($typeHint, 'null') !== false) {
+            return $typeHint;
+        }
 
-        return (!$withoutNullable && $type->allowsNull()) ? self::formatNullableType($typeHint) : $typeHint;
+        if (PHP_VERSION_ID < 80000) {
+            return sprintf('?%s', $typeHint);
+        }
+
+        return sprintf('%s|null', $typeHint);
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    private static function getTypeFromReflectionType(ReflectionType $type, ReflectionClass $declaringClass): string
+    {
+        if ($type instanceof ReflectionNamedType) {
+            $typeHint = $type->getName();
+
+            if ($type->isBuiltin()) {
+                return $typeHint;
+            }
+
+            if ('static' === $typeHint) {
+                return $typeHint;
+            }
+
+            // 'self' needs to be resolved to the name of the declaring class
+            if ('self' === $typeHint) {
+                $typeHint = $declaringClass->getName();
+            }
+
+            // 'parent' needs to be resolved to the name of the parent class
+            if ('parent' === $typeHint) {
+                $typeHint = $declaringClass->getParentClass()->getName();
+            }
+
+            // class names need prefixing with a slash
+            return sprintf('\\%s', $typeHint);
+        }
+
+        if ($type instanceof ReflectionIntersectionType) {
+            $types = array_map(
+                static function (ReflectionType $type) use ($declaringClass): string {
+                    return self::getTypeFromReflectionType($type, $declaringClass);
+                },
+                $type->getTypes()
+            );
+
+            return implode('&', $types);
+        }
+
+        if ($type instanceof ReflectionUnionType) {
+            $types = array_map(
+                static function (ReflectionType $type) use ($declaringClass): string {
+                    return self::getTypeFromReflectionType($type, $declaringClass);
+                },
+                $type->getTypes()
+            );
+
+            $intersect = array_intersect(self::TRAVERSABLE_ARRAY, $types);
+            if (self::TRAVERSABLE_ARRAY === $intersect) {
+                $types = array_merge(self::ITERABLE, array_diff($types, self::TRAVERSABLE_ARRAY));
+            }
+
+            return implode(
+                '|',
+                array_map(
+                    static function (string $type): string {
+                        return strpos($type, '&') === false ? $type : sprintf('(%s)', $type);
+                    },
+                    $types
+                )
+            );
+        }
+
+        throw new InvalidArgumentException('Unknown ReflectionType: ' . get_debug_type($type));
     }
 
     /**
      * Get the string representation of the given type.
      *
-     * @param \ReflectionType $type
-     * @param string $declaringClass
-     *
-     * @return string|null
+     * @return list<array{typeHint:string,isPrimitive:bool}>
      */
-    private static function typeToString(\ReflectionType $type, \ReflectionClass $declaringClass)
+    private static function getTypeInformation(ReflectionType $type, ReflectionClass $declaringClass): array
     {
-        // PHP 8 union types can be recursively processed
-        if ($type instanceof \ReflectionUnionType) {
-            return \implode('|', \array_filter(\array_map(function (\ReflectionType $type) use ($declaringClass) {
-                $typeHint = self::typeToString($type, $declaringClass);
+        // PHP 8 union types and PHP 8.1 intersection types can be recursively processed
+        if ($type instanceof ReflectionUnionType || $type instanceof ReflectionIntersectionType) {
+            $types = [];
 
-                return $typeHint === 'null' ? null : $typeHint;
-            }, $type->getTypes())));
+            foreach ($type->getTypes() as $innerType) {
+                foreach (self::getTypeInformation($innerType, $declaringClass) as $info) {
+                    if ('null' === $info['typeHint'] && $info['isPrimitive']) {
+                        continue;
+                    }
+
+                    $types[] = $info;
+                }
+            }
+
+            return $types;
         }
 
         // $type must be an instance of \ReflectionNamedType
+        /** @var ReflectionNamedType $type */
         $typeHint = $type->getName();
 
-        // builtins and 'static' can be returned as is
-        if (($type->isBuiltin() || $typeHint === 'static')) {
-            return $typeHint;
+        // builtins can be returned as is
+        if ($type->isBuiltin()) {
+            return [
+                [
+                    'typeHint' => $typeHint,
+                    'isPrimitive' => in_array($typeHint, self::BUILTIN_TYPES, true),
+                ],
+            ];
+        }
+
+        // 'static' can be returned as is
+        if ('static' === $typeHint) {
+            return [
+                [
+                    'typeHint' => $typeHint,
+                    'isPrimitive' => false,
+                ],
+            ];
         }
 
         // 'self' needs to be resolved to the name of the declaring class
-        if ($typeHint === 'self') {
+        if ('self' === $typeHint) {
             $typeHint = $declaringClass->getName();
         }
 
         // 'parent' needs to be resolved to the name of the parent class
-        if ($typeHint === 'parent') {
+        if ('parent' === $typeHint) {
             $typeHint = $declaringClass->getParentClass()->getName();
         }
 
         // class names need prefixing with a slash
-        return sprintf('\\%s', $typeHint);
-    }
-
-    /**
-     * Format the given type as a nullable type.
-     *
-     * This method MUST only be called on PHP 7.1+.
-     *
-     * @param string $typeHint
-     *
-     * @return string
-     */
-    private static function formatNullableType($typeHint)
-    {
-        if (\PHP_VERSION_ID < 80000) {
-            return sprintf('?%s', $typeHint);
-        }
-
-        return $typeHint === 'mixed' ? 'mixed' : sprintf('%s|null', $typeHint);
+        return [
+            [
+                'typeHint' => sprintf('\\%s', $typeHint),
+                'isPrimitive' => false,
+            ],
+        ];
     }
 }

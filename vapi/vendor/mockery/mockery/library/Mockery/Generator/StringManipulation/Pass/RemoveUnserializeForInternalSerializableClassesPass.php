@@ -1,26 +1,24 @@
 <?php
+
 /**
- * Mockery
+ * Mockery (https://docs.mockery.io/en/stable/)
  *
- * LICENSE
- *
- * This source file is subject to the new BSD license that is bundled
- * with this package in the file LICENSE.txt.
- * It is also available through the world-wide-web at this URL:
- * http://github.com/padraic/mockery/blob/master/LICENSE
- * If you did not receive a copy of the license and are unable to
- * obtain it through the world-wide-web, please send an email
- * to padraic@php.net so we can send you a copy immediately.
- *
- * @category   Mockery
- * @package    Mockery
- * @copyright  Copyright (c) 2010 Pádraic Brady (http://blog.astrumfutura.com)
- * @license    http://github.com/padraic/mockery/blob/master/LICENSE New BSD License
+ * @copyright https://github.com/mockery/mockery/blob/HEAD/COPYRIGHT.md
+ * @license   https://github.com/mockery/mockery/blob/HEAD/LICENSE BSD 3-Clause License
+ * @see       https://github.com/mockery/mockery for the canonical source repository
  */
 
 namespace Mockery\Generator\StringManipulation\Pass;
 
+use Mockery\Exception;
 use Mockery\Generator\MockConfiguration;
+use Mockery\Generator\TargetClassInterface;
+use Override;
+
+use const PHP_VERSION_ID;
+
+use function strrpos;
+use function substr;
 
 /**
  * Internal classes can not be instantiated with the newInstanceWithoutArgs
@@ -28,31 +26,46 @@ use Mockery\Generator\MockConfiguration;
  * implements Serializable, we need to replace the standard unserialize method
  * definition with a dummy
  */
-class RemoveUnserializeForInternalSerializableClassesPass
+class RemoveUnserializeForInternalSerializableClassesPass implements Pass
 {
-    const DUMMY_METHOD_DEFINITION = 'public function unserialize($string) {} ';
+    public const DUMMY_METHOD_DEFINITION = 'public function unserialize(string $data): void {} ';
 
+    public const DUMMY_METHOD_DEFINITION_LEGACY = 'public function unserialize($string) {} ';
+
+    /**
+     * @param  string $code
+     * @return string
+     *
+     * @throws Exception
+     */
+    #[Override]
     public function apply($code, MockConfiguration $config)
     {
-        $target = $config->getTargetClass();
+        $targetClass = $config->getTargetClass();
 
-        if (!$target) {
+        if (! $targetClass instanceof TargetClassInterface) {
             return $code;
         }
 
-        if (!$target->hasInternalAncestor() || !$target->implementsInterface("Serializable")) {
+        if (! $targetClass->hasInternalAncestor() || ! $targetClass->implementsInterface('Serializable')) {
             return $code;
         }
 
-        $code = $this->appendToClass($code, self::DUMMY_METHOD_DEFINITION);
-
-        return $code;
+        return $this->appendToClass(
+            $code,
+            PHP_VERSION_ID < 80100 ? self::DUMMY_METHOD_DEFINITION_LEGACY : self::DUMMY_METHOD_DEFINITION
+        );
     }
 
+    /**
+     * @param  string $class
+     * @param  string $code
+     * @return string
+     */
     protected function appendToClass($class, $code)
     {
-        $lastBrace = strrpos($class, "}");
-        $class = substr($class, 0, $lastBrace) . $code . "\n    }\n";
-        return $class;
+        $lastBrace = strrpos($class, '}');
+
+        return substr($class, 0, $lastBrace) . $code . "\n    }\n";
     }
 }

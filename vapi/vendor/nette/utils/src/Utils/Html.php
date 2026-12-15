@@ -1,129 +1,127 @@
-<?php
+<?php declare(strict_types=1);
 
 /**
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
 
-declare(strict_types=1);
-
 namespace Nette\Utils;
 
-use Nette;
 use Nette\HtmlStringable;
-use function is_array, is_float, is_object, is_string;
+use function count, func_num_args, is_array, is_bool, is_float, is_object, is_string;
+use const ENT_HTML5, ENT_QUOTES;
 
 
 /**
- * HTML helper.
+ * Generates HTML elements with automatic attribute escaping.
  *
- * @property string|null $accept
- * @property string|null $accesskey
- * @property string|null $action
- * @property string|null $align
- * @property string|null $allow
- * @property string|null $alt
- * @property bool|null   $async
- * @property string|null $autocapitalize
- * @property string|null $autocomplete
- * @property bool|null   $autofocus
- * @property bool|null   $autoplay
- * @property string|null $charset
- * @property bool|null   $checked
- * @property string|null $cite
- * @property string|null $class
- * @property int|null    $cols
- * @property int|null    $colspan
- * @property string|null $content
- * @property bool|null   $contenteditable
- * @property bool|null   $controls
- * @property string|null $coords
- * @property string|null $crossorigin
- * @property string|null $data
- * @property string|null $datetime
- * @property string|null $decoding
- * @property bool|null   $default
- * @property bool|null   $defer
- * @property string|null $dir
- * @property string|null $dirname
- * @property bool|null   $disabled
- * @property bool|null   $download
- * @property string|null $draggable
- * @property string|null $dropzone
- * @property string|null $enctype
- * @property string|null $for
- * @property string|null $form
- * @property string|null $formaction
- * @property string|null $formenctype
- * @property string|null $formmethod
- * @property bool|null   $formnovalidate
- * @property string|null $formtarget
- * @property string|null $headers
- * @property int|null    $height
- * @property bool|null   $hidden
- * @property float|null  $high
- * @property string|null $href
- * @property string|null $hreflang
- * @property string|null $id
- * @property string|null $integrity
- * @property string|null $inputmode
- * @property bool|null   $ismap
- * @property string|null $itemprop
- * @property string|null $kind
- * @property string|null $label
- * @property string|null $lang
- * @property string|null $list
- * @property bool|null   $loop
- * @property float|null  $low
- * @property float|null  $max
- * @property int|null    $maxlength
- * @property int|null    $minlength
- * @property string|null $media
- * @property string|null $method
- * @property float|null  $min
- * @property bool|null   $multiple
- * @property bool|null   $muted
- * @property string|null $name
- * @property bool|null   $novalidate
- * @property bool|null   $open
- * @property float|null  $optimum
- * @property string|null $pattern
- * @property string|null $ping
- * @property string|null $placeholder
- * @property string|null $poster
- * @property string|null $preload
- * @property string|null $radiogroup
- * @property bool|null   $readonly
- * @property string|null $rel
- * @property bool|null   $required
- * @property bool|null   $reversed
- * @property int|null    $rows
- * @property int|null    $rowspan
- * @property string|null $sandbox
- * @property string|null $scope
- * @property bool|null   $selected
- * @property string|null $shape
- * @property int|null    $size
- * @property string|null $sizes
- * @property string|null $slot
- * @property int|null    $span
- * @property string|null $spellcheck
- * @property string|null $src
- * @property string|null $srcdoc
- * @property string|null $srclang
- * @property string|null $srcset
- * @property int|null    $start
- * @property float|null  $step
- * @property string|null $style
- * @property int|null    $tabindex
- * @property string|null $target
- * @property string|null $title
- * @property string|null $translate
- * @property string|null $type
- * @property string|null $usemap
- * @property string|null $value
- * @property int|null    $width
- * @property string|null $wrap
+ * @property ?string $accept
+ * @property ?string $accesskey
+ * @property ?string $action
+ * @property ?string $align
+ * @property ?string $allow
+ * @property ?string $alt
+ * @property ?bool   $async
+ * @property ?string $autocapitalize
+ * @property ?string $autocomplete
+ * @property ?bool   $autofocus
+ * @property ?bool   $autoplay
+ * @property ?string $charset
+ * @property ?bool   $checked
+ * @property ?string $cite
+ * @property ?string $class
+ * @property ?int    $cols
+ * @property ?int    $colspan
+ * @property ?string $content
+ * @property ?bool   $contenteditable
+ * @property ?bool   $controls
+ * @property ?string $coords
+ * @property ?string $crossorigin
+ * @property ?string $data
+ * @property ?string $datetime
+ * @property ?string $decoding
+ * @property ?bool   $default
+ * @property ?bool   $defer
+ * @property ?string $dir
+ * @property ?string $dirname
+ * @property ?bool   $disabled
+ * @property ?bool   $download
+ * @property ?string $draggable
+ * @property ?string $dropzone
+ * @property ?string $enctype
+ * @property ?string $for
+ * @property ?string $form
+ * @property ?string $formaction
+ * @property ?string $formenctype
+ * @property ?string $formmethod
+ * @property ?bool   $formnovalidate
+ * @property ?string $formtarget
+ * @property ?string $headers
+ * @property ?int    $height
+ * @property ?bool   $hidden
+ * @property ?float  $high
+ * @property ?string $href
+ * @property ?string $hreflang
+ * @property ?string $id
+ * @property ?string $integrity
+ * @property ?string $inputmode
+ * @property ?bool   $ismap
+ * @property ?string $itemprop
+ * @property ?string $kind
+ * @property ?string $label
+ * @property ?string $lang
+ * @property ?string $list
+ * @property ?bool   $loop
+ * @property ?float  $low
+ * @property ?float  $max
+ * @property ?int    $maxlength
+ * @property ?int    $minlength
+ * @property ?string $media
+ * @property ?string $method
+ * @property ?float  $min
+ * @property ?bool   $multiple
+ * @property ?bool   $muted
+ * @property ?string $name
+ * @property ?bool   $novalidate
+ * @property ?bool   $open
+ * @property ?float  $optimum
+ * @property ?string $pattern
+ * @property ?string $ping
+ * @property ?string $placeholder
+ * @property ?string $poster
+ * @property ?string $preload
+ * @property ?string $radiogroup
+ * @property ?bool   $readonly
+ * @property ?string $rel
+ * @property ?bool   $required
+ * @property ?bool   $reversed
+ * @property ?int    $rows
+ * @property ?int    $rowspan
+ * @property ?string $sandbox
+ * @property ?string $scope
+ * @property ?bool   $selected
+ * @property ?string $shape
+ * @property ?int    $size
+ * @property ?string $sizes
+ * @property ?string $slot
+ * @property ?int    $span
+ * @property ?string $spellcheck
+ * @property ?string $src
+ * @property ?string $srcdoc
+ * @property ?string $srclang
+ * @property ?string $srcset
+ * @property ?int    $start
+ * @property ?float  $step
+ * @property ?string $style
+ * @property ?int    $tabindex
+ * @property ?string $target
+ * @property ?string $title
+ * @property ?string $translate
+ * @property ?string $type
+ * @property ?string $usemap
+ * @property ?string $value
+ * @property ?int    $width
+ * @property ?string $wrap
  *
  * @method self accept(?string $val)
  * @method self accesskey(?string $val, bool $state = null)
@@ -230,40 +228,39 @@ use function is_array, is_float, is_object, is_string;
  * @method self value(?string $val)
  * @method self width(?int $val)
  * @method self wrap(?string $val)
+ *
+ * @method static static text(mixed $text)
+ * @method static static html(mixed $html)
+ *
+ * @implements \IteratorAggregate<int, self|string>
+ * @implements \ArrayAccess<int, self|string>
  */
 class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringable
 {
-	use Nette\SmartObject;
-
 	/** @var array<string, mixed>  element's attributes */
-	public $attrs = [];
-
-	/** @var bool  use XHTML syntax? */
-	public static $xhtml = false;
+	public array $attrs = [];
 
 	/** @var array<string, int>  void elements */
-	public static $emptyElements = [
+	public static array $emptyElements = [
 		'img' => 1, 'hr' => 1, 'br' => 1, 'input' => 1, 'meta' => 1, 'area' => 1, 'embed' => 1, 'keygen' => 1,
 		'source' => 1, 'base' => 1, 'col' => 1, 'link' => 1, 'param' => 1, 'basefont' => 1, 'frame' => 1,
 		'isindex' => 1, 'wbr' => 1, 'command' => 1, 'track' => 1,
 	];
 
-	/** @var array<int, Html|string> nodes */
-	protected $children = [];
+	/** @var array<int, self|string> nodes */
+	protected array $children = [];
 
-	/** @var string  element's name */
-	private $name;
+	/** element's name */
+	private string $name = '';
 
-	/** @var bool  is element empty? */
-	private $isEmpty;
+	private bool $isEmpty = false;
 
 
 	/**
 	 * Constructs new HTML element.
-	 * @param  array|string $attrs element's attributes or plain text content
-	 * @return static
+	 * @param  array<string, mixed>|string|null  $attrs element's attributes or plain text content
 	 */
-	public static function el(string $name = null, $attrs = null)
+	public static function el(?string $name = null, array|string|null $attrs = null): static
 	{
 		$el = new static;
 		$parts = explode(' ', (string) $name, 2);
@@ -287,9 +284,20 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Returns an object representing HTML text.
+	 * Creates a nameless element (fragment) containing the given children.
+	 * Everything except HtmlStringable is escaped; use Html::html() for raw HTML. Nulls are skipped.
 	 */
-	public static function fromHtml(string $html): self
+	public static function fragment(HtmlStringable|\Stringable|string|int|null ...$children): static
+	{
+		return (new static)->add(...$children);
+	}
+
+
+	/**
+	 * Returns an object representing HTML text.
+	 * @deprecated  use Html::html()
+	 */
+	public static function fromHtml(string $html): static
 	{
 		return (new static)->setHtml($html);
 	}
@@ -297,8 +305,9 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Returns an object representing plain text.
+	 * @deprecated  use Html::text()
 	 */
-	public static function fromText(string $text): self
+	public static function fromText(string $text): static
 	{
 		return (new static)->setText($text);
 	}
@@ -333,9 +342,8 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Changes element's name.
-	 * @return static
 	 */
-	final public function setName(string $name, bool $isEmpty = null)
+	final public function setName(string $name, ?bool $isEmpty = null): static
 	{
 		$this->name = $name;
 		$this->isEmpty = $isEmpty ?? isset(static::$emptyElements[$name]);
@@ -353,7 +361,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Is element empty?
+	 * Checks whether the element is a void (self-closing) element.
 	 */
 	final public function isEmpty(): bool
 	{
@@ -363,22 +371,19 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Sets multiple attributes.
-	 * @return static
+	 * @param  array<string, mixed>  $attrs
 	 */
-	public function addAttributes(array $attrs)
+	public function addAttributes(array $attrs): static
 	{
-		$this->attrs = array_merge($this->attrs, $attrs);
+		$this->attrs = [...$this->attrs, ...$attrs];
 		return $this;
 	}
 
 
 	/**
 	 * Appends value to element's attribute.
-	 * @param  mixed  $value
-	 * @param  mixed  $option
-	 * @return static
 	 */
-	public function appendAttribute(string $name, $value, $option = true)
+	public function appendAttribute(string $name, mixed $value, mixed $option = true): static
 	{
 		if (is_array($value)) {
 			$prev = isset($this->attrs[$name]) ? (array) $this->attrs[$name] : [];
@@ -393,16 +398,15 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 		} else {
 			$this->attrs[$name] = [$this->attrs[$name] => true, $value => $option];
 		}
+
 		return $this;
 	}
 
 
 	/**
 	 * Sets element's attribute.
-	 * @param  mixed  $value
-	 * @return static
 	 */
-	public function setAttribute(string $name, $value)
+	public function setAttribute(string $name, mixed $value): static
 	{
 		$this->attrs[$name] = $value;
 		return $this;
@@ -411,9 +415,8 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Returns element's attribute.
-	 * @return mixed
 	 */
-	public function getAttribute(string $name)
+	public function getAttribute(string $name): mixed
 	{
 		return $this->attrs[$name] ?? null;
 	}
@@ -421,9 +424,8 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Unsets element's attribute.
-	 * @return static
 	 */
-	public function removeAttribute(string $name)
+	public function removeAttribute(string $name): static
 	{
 		unset($this->attrs[$name]);
 		return $this;
@@ -432,39 +434,38 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Unsets element's attributes.
-	 * @return static
+	 * @param  list<string>  $attributes
 	 */
-	public function removeAttributes(array $attributes)
+	public function removeAttributes(array $attributes): static
 	{
 		foreach ($attributes as $name) {
 			unset($this->attrs[$name]);
 		}
+
 		return $this;
 	}
 
 
 	/**
-	 * Overloaded setter for element's attribute.
-	 * @param  mixed  $value
+	 * Sets element's attribute via property assignment.
 	 */
-	final public function __set(string $name, $value): void
+	final public function __set(string $name, mixed $value): void
 	{
 		$this->attrs[$name] = $value;
 	}
 
 
 	/**
-	 * Overloaded getter for element's attribute.
-	 * @return mixed
+	 * Returns element's attribute via property access.
 	 */
-	final public function &__get(string $name)
+	final public function &__get(string $name): mixed
 	{
 		return $this->attrs[$name];
 	}
 
 
 	/**
-	 * Overloaded tester for element's attribute.
+	 * Checks if element's attribute is set.
 	 */
 	final public function __isset(string $name): bool
 	{
@@ -473,7 +474,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Overloaded unsetter for element's attribute.
+	 * Unsets element's attribute via property unset.
 	 */
 	final public function __unset(string $name): void
 	{
@@ -482,11 +483,19 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Overloaded setter for element's attribute.
-	 * @return mixed
+	 * Sets or returns element's attribute via method call.
+	 * @param  mixed[]  $args
 	 */
-	final public function __call(string $m, array $args)
+	final public function __call(string $m, array $args): mixed
 	{
+		if ($m === 'text' || $m === 'html') {
+			trigger_error(
+				"Method \$el->$m() is deprecated, use set" . ucfirst($m)
+				. "() for content or setAttribute() for the '$m' attribute; Html::$m() is a static factory.",
+				E_USER_DEPRECATED,
+			);
+		}
+
 		$p = substr($m, 0, 3);
 		if ($p === 'get' || $p === 'set' || $p === 'add') {
 			$m = substr($m, 3);
@@ -513,10 +522,24 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Special setter for element's attribute.
-	 * @return static
+	 * Creates element with escaped text (Html::text()) or raw HTML (Html::html()) content.
+	 * @param  mixed[]  $args
 	 */
-	final public function href(string $path, array $query = null)
+	final public static function __callStatic(string $name, array $args): static
+	{
+		return match ($name) {
+			'text' => (new static)->setText(...$args),
+			'html' => (new static)->setHtml(...$args),
+			default => ObjectHelpers::strictStaticCall(static::class, $name),
+		};
+	}
+
+
+	/**
+	 * Special setter for element's attribute.
+	 * @param  array<string, mixed>  $query
+	 */
+	final public function href(string $path, array $query = []): static
 	{
 		if ($query) {
 			$query = http_build_query($query, '', '&');
@@ -524,6 +547,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 				$path .= '?' . $query;
 			}
 		}
+
 		$this->attrs['href'] = $path;
 		return $this;
 	}
@@ -531,10 +555,8 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Setter for data-* attributes. Booleans are converted to 'true' resp. 'false'.
-	 * @param  mixed  $value
-	 * @return static
 	 */
-	public function data(string $name, $value = null)
+	public function data(string $name, mixed $value = null): static
 	{
 		if (func_num_args() === 1) {
 			$this->attrs['data'] = $name;
@@ -543,16 +565,15 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 				? json_encode($value)
 				: $value;
 		}
+
 		return $this;
 	}
 
 
 	/**
 	 * Sets element's HTML content.
-	 * @param  HtmlStringable|string  $html
-	 * @return static
 	 */
-	final public function setHtml($html)
+	final public function setHtml(mixed $html): static
 	{
 		$this->children = [(string) $html];
 		return $this;
@@ -570,14 +591,13 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Sets element's textual content.
-	 * @param  HtmlStringable|string|int|float  $text
-	 * @return static
 	 */
-	final public function setText($text)
+	final public function setText(mixed $text): static
 	{
 		if (!$text instanceof HtmlStringable) {
 			$text = htmlspecialchars((string) $text, ENT_NOQUOTES, 'UTF-8');
 		}
+
 		$this->children = [(string) $text];
 		return $this;
 	}
@@ -593,11 +613,24 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Adds new element's child.
-	 * @param  HtmlStringable|string  $child  Html node or raw HTML string
-	 * @return static
+	 * Appends the given children. Everything except HtmlStringable is escaped; use Html::html() for raw HTML. Nulls are skipped.
 	 */
-	final public function addHtml($child)
+	public function add(HtmlStringable|\Stringable|string|int|null ...$children): static
+	{
+		foreach ($children as $child) {
+			if ($child !== null) {
+				$this->addText($child);
+			}
+		}
+
+		return $this;
+	}
+
+
+	/**
+	 * Adds new element's child.
+	 */
+	final public function addHtml(HtmlStringable|string $child): static
 	{
 		return $this->insert(null, $child);
 	}
@@ -605,24 +638,22 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Appends plain-text string to element content.
-	 * @param  HtmlStringable|string|int|float  $text
-	 * @return static
 	 */
-	public function addText($text)
+	public function addText(\Stringable|string|int|null $text): static
 	{
 		if (!$text instanceof HtmlStringable) {
 			$text = htmlspecialchars((string) $text, ENT_NOQUOTES, 'UTF-8');
 		}
+
 		return $this->insert(null, $text);
 	}
 
 
 	/**
 	 * Creates and adds a new Html child.
-	 * @param  array|string $attrs  element's attributes or raw HTML string
-	 * @return static  created element
+	 * @param  array<string, mixed>|string|null  $attrs
 	 */
-	final public function create(string $name, $attrs = null)
+	final public function create(string $name, array|string|null $attrs = null): static
 	{
 		$this->insert(null, $child = static::el($name, $attrs));
 		return $child;
@@ -631,10 +662,8 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Inserts child node.
-	 * @param  HtmlStringable|string $child Html node or raw HTML string
-	 * @return static
 	 */
-	public function insert(?int $index, $child, bool $replace = false)
+	public function insert(?int $index, HtmlStringable|string $child, bool $replace = false): static
 	{
 		$child = $child instanceof self ? $child : (string) $child;
 		if ($index === null) { // append
@@ -650,21 +679,20 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Inserts (replaces) child node (\ArrayAccess implementation).
-	 * @param  int|null  $index  position or null for appending
+	 * @param  ?int  $index  position or null for appending
 	 * @param  Html|string  $child  Html node or raw HTML string
 	 */
 	final public function offsetSet($index, $child): void
 	{
-		$this->insert($index, $child, true);
+		$this->insert($index, $child, replace: true);
 	}
 
 
 	/**
 	 * Returns child node (\ArrayAccess implementation).
 	 * @param  int  $index
-	 * @return static|string
 	 */
-	final public function offsetGet($index)
+	final public function offsetGet($index): self|string
 	{
 		return $this->children[$index];
 	}
@@ -712,6 +740,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Iterates over elements.
+	 * @return \ArrayIterator<int, self|string>
 	 */
 	final public function getIterator(): \ArrayIterator
 	{
@@ -721,6 +750,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 	/**
 	 * Returns all children.
+	 * @return array<int, self|string>
 	 */
 	final public function getChildren(): array
 	{
@@ -729,9 +759,9 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 
 
 	/**
-	 * Renders element's start tag, content and end tag.
+	 * Renders element's start tag, content and end tag. Pass indent level to enable pretty-printing.
 	 */
-	final public function render(int $indent = null): string
+	final public function render(?int $indent = null): string
 	{
 		$s = $this->startTag();
 
@@ -740,6 +770,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 			if ($indent !== null) {
 				$indent++;
 			}
+
 			foreach ($this->children as $child) {
 				if ($child instanceof self) {
 					$s .= $child->render($indent);
@@ -755,21 +786,14 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 		if ($indent !== null) {
 			return "\n" . str_repeat("\t", $indent - 1) . $s . "\n" . str_repeat("\t", max(0, $indent - 2));
 		}
+
 		return $s;
 	}
 
 
 	final public function __toString(): string
 	{
-		try {
-			return $this->render();
-		} catch (\Throwable $e) {
-			if (PHP_VERSION_ID >= 70400) {
-				throw $e;
-			}
-			trigger_error('Exception in ' . __METHOD__ . "(): {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}", E_USER_ERROR);
-			return '';
-		}
+		return $this->render();
 	}
 
 
@@ -779,7 +803,7 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 	final public function startTag(): string
 	{
 		return $this->name
-			? '<' . $this->name . $this->attributes() . (static::$xhtml && $this->isEmpty ? ' />' : '>')
+			? '<' . $this->name . $this->attributes() . '>'
 			: '';
 	}
 
@@ -799,10 +823,6 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 	 */
 	final public function attributes(): string
 	{
-		if (!is_array($this->attrs)) {
-			return '';
-		}
-
 		$s = '';
 		$attrs = $this->attrs;
 		foreach ($attrs as $key => $value) {
@@ -810,15 +830,12 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 				continue;
 
 			} elseif ($value === true) {
-				if (static::$xhtml) {
-					$s .= ' ' . $key . '="' . $key . '"';
-				} else {
-					$s .= ' ' . $key;
-				}
+				$s .= ' ' . $key;
+
 				continue;
 
 			} elseif (is_array($value)) {
-				if (strncmp($key, 'data-', 5) === 0) {
+				if (str_starts_with($key, 'data-')) {
 					$value = Json::encode($value);
 
 				} else {
@@ -831,13 +848,13 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 								: (is_string($k) ? $k . ':' . $v : $v);
 						}
 					}
+
 					if ($tmp === null) {
 						continue;
 					}
 
 					$value = implode($key === 'style' || !strncmp($key, 'on', 2) ? ';' : ' ', $tmp);
 				}
-
 			} elseif (is_float($value)) {
 				$value = rtrim(rtrim(number_format($value, 10, '.', ''), '0'), '.');
 
@@ -845,14 +862,14 @@ class Html implements \ArrayAccess, \Countable, \IteratorAggregate, HtmlStringab
 				$value = (string) $value;
 			}
 
-			$q = strpos($value, '"') === false ? '"' : "'";
+			$q = str_contains($value, '"') ? "'" : '"';
 			$s .= ' ' . $key . '=' . $q
 				. str_replace(
-					['&', $q, '<'],
-					['&amp;', $q === '"' ? '&quot;' : '&#39;', self::$xhtml ? '&lt;' : '<'],
-					$value
+					['&', $q],
+					['&amp;', $q === '"' ? '&quot;' : '&#39;'],
+					$value,
 				)
-				. (strpos($value, '`') !== false && strpbrk($value, ' <>"\'') === false ? ' ' : '')
+				. (str_contains($value, '`') && strpbrk($value, ' <>"\'') === false ? ' ' : '')
 				. $q;
 		}
 

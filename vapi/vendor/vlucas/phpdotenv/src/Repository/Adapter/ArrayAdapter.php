@@ -12,7 +12,7 @@ final class ArrayAdapter implements AdapterInterface
     /**
      * The variables and their values.
      *
-     * @var array<string,string>
+     * @var array<string, string>
      */
     private $variables;
 
@@ -29,18 +29,17 @@ final class ArrayAdapter implements AdapterInterface
     /**
      * Create a new instance of the adapter, if it is available.
      *
-     * @return \PhpOption\Option<\Dotenv\Repository\Adapter\AdapterInterface>
+     * @return \PhpOption\Option<self>
      */
     public static function create()
     {
-        /** @var \PhpOption\Option<AdapterInterface> */
         return Some::create(new self());
     }
 
     /**
      * Read an environment variable, if it exists.
      *
-     * @param string $name
+     * @param non-empty-string $name
      *
      * @return \PhpOption\Option<string>
      */
@@ -52,8 +51,8 @@ final class ArrayAdapter implements AdapterInterface
     /**
      * Write to an environment variable, if possible.
      *
-     * @param string $name
-     * @param string $value
+     * @param non-empty-string $name
+     * @param string           $value
      *
      * @return bool
      */
@@ -67,7 +66,7 @@ final class ArrayAdapter implements AdapterInterface
     /**
      * Delete an environment variable, if possible.
      *
-     * @param string $name
+     * @param non-empty-string $name
      *
      * @return bool
      */

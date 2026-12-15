@@ -3,9 +3,15 @@
 namespace Laravel\Sail\Console;
 
 use Illuminate\Console\Command;
+use RuntimeException;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Process\Process;
 
+#[AsCommand(name: 'sail:install')]
 class InstallCommand extends Command
 {
+    use Concerns\InteractsWithDockerComposeServices;
+
     /**
      * The name and signature of the console command.
      *
@@ -13,7 +19,8 @@ class InstallCommand extends Command
      */
     protected $signature = 'sail:install
                 {--with= : The services that should be included in the installation}
-                {--devcontainer : Create a .devcontainer configuration directory}';
+                {--devcontainer : Create a .devcontainer configuration directory}
+                {--php=8.5 : The PHP version that should be used}';
 
     /**
      * The console command description.
@@ -25,145 +32,47 @@ class InstallCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return void
+     * @return int|null
      */
     public function handle()
     {
         if ($this->option('with')) {
             $services = $this->option('with') == 'none' ? [] : explode(',', $this->option('with'));
         } elseif ($this->option('no-interaction')) {
-            $services = ['mysql', 'redis', 'selenium', 'mailhog'];
+            $services = $this->defaultServices;
         } else {
-            $services = $this->gatherServicesWithSymfonyMenu();
+            $services = $this->gatherServicesInteractively();
+        }
+
+        if ($invalidServices = array_diff($services, $this->services)) {
+            $this->components->error('Invalid services ['.implode(',', $invalidServices).'].');
+
+            return 1;
         }
 
         $this->buildDockerCompose($services);
         $this->replaceEnvVariables($services);
+        $this->configurePhpUnit($services);
 
         if ($this->option('devcontainer')) {
             $this->installDevContainer();
         }
 
-        $this->info('Sail scaffolding installed successfully.');
-    }
+        $this->prepareInstallation($services);
 
-    /**
-     * Gather the desired Sail services using a Symfony menu.
-     *
-     * @return array
-     */
-    protected function gatherServicesWithSymfonyMenu()
-    {
-        return $this->choice('Which services would you like to install?', [
-             'mysql',
-             'pgsql',
-             'mariadb',
-             'redis',
-             'memcached',
-             'meilisearch',
-             'minio',
-             'mailhog',
-             'selenium',
-         ], 0, null, true);
-    }
+        $this->output->writeln('');
+        $this->components->info('Sail scaffolding installed successfully. You may run your Docker containers using Sail\'s "up" command.');
 
-    /**
-     * Build the Docker Compose file.
-     *
-     * @param  array  $services
-     * @return void
-     */
-    protected function buildDockerCompose(array $services)
-    {
-        $depends = collect($services)
-            ->filter(function ($service) {
-                return in_array($service, ['mysql', 'pgsql', 'mariadb', 'redis', 'meilisearch', 'minio', 'selenium']);
-            })->map(function ($service) {
-                return "            - {$service}";
-            })->whenNotEmpty(function ($collection) {
-                return $collection->prepend('depends_on:');
-            })->implode("\n");
+        $this->output->writeln('<fg=gray>➜</> <options=bold>./vendor/bin/sail up</>');
 
-        $stubs = rtrim(collect($services)->map(function ($service) {
-            return file_get_contents(__DIR__ . "/../../stubs/{$service}.stub");
-        })->implode(''));
+        if (in_array('mysql', $services) ||
+            in_array('mariadb', $services) ||
+            in_array('pgsql', $services)) {
+            $this->components->warn('A database service was installed. Run "artisan migrate" to prepare your database:');
 
-        $volumes = collect($services)
-            ->filter(function ($service) {
-                return in_array($service, ['mysql', 'pgsql', 'mariadb', 'redis', 'meilisearch', 'minio']);
-            })->map(function ($service) {
-                return "    sail{$service}:\n        driver: local";
-            })->whenNotEmpty(function ($collection) {
-                return $collection->prepend('volumes:');
-            })->implode("\n");
-
-        $dockerCompose = file_get_contents(__DIR__ . '/../../stubs/docker-compose.stub');
-
-        $dockerCompose = str_replace('{{depends}}', empty($depends) ? '' : '        '.$depends, $dockerCompose);
-        $dockerCompose = str_replace('{{services}}', $stubs, $dockerCompose);
-        $dockerCompose = str_replace('{{volumes}}', $volumes, $dockerCompose);
-
-        // Remove empty lines...
-        $dockerCompose = preg_replace("/(^[\r\n]*|[\r\n]+)[\s\t]*[\r\n]+/", "\n", $dockerCompose);
-
-        file_put_contents($this->laravel->basePath('docker-compose.yml'), $dockerCompose);
-    }
-
-    /**
-     * Replace the Host environment variables in the app's .env file.
-     *
-     * @param  array  $services
-     * @return void
-     */
-    protected function replaceEnvVariables(array $services)
-    {
-        $environment = file_get_contents($this->laravel->basePath('.env'));
-
-        if (in_array('pgsql', $services)) {
-            $environment = str_replace('DB_CONNECTION=mysql', "DB_CONNECTION=pgsql", $environment);
-            $environment = str_replace('DB_HOST=127.0.0.1', "DB_HOST=pgsql", $environment);
-            $environment = str_replace('DB_PORT=3306', "DB_PORT=5432", $environment);
-        } elseif (in_array('mariadb', $services)) {
-            $environment = str_replace('DB_HOST=127.0.0.1', "DB_HOST=mariadb", $environment);
-        } else {
-            $environment = str_replace('DB_HOST=127.0.0.1', "DB_HOST=mysql", $environment);
+            $this->output->writeln('<fg=gray>➜</> <options=bold>./vendor/bin/sail artisan migrate</>');
         }
 
-        $environment = str_replace('DB_USERNAME=root', "DB_USERNAME=sail", $environment);
-        $environment = preg_replace("/DB_PASSWORD=(.*)/", "DB_PASSWORD=password", $environment);
-
-        $environment = str_replace('MEMCACHED_HOST=127.0.0.1', 'MEMCACHED_HOST=memcached', $environment);
-        $environment = str_replace('REDIS_HOST=127.0.0.1', 'REDIS_HOST=redis', $environment);
-
-        if (in_array('meilisearch', $services)) {
-            $environment .= "\nSCOUT_DRIVER=meilisearch";
-            $environment .= "\nMEILISEARCH_HOST=http://meilisearch:7700\n";
-        }
-
-        file_put_contents($this->laravel->basePath('.env'), $environment);
-    }
-
-    /**
-     * Install the devcontainer.json configuration file.
-     *
-     * @return void
-     */
-    protected function installDevContainer()
-    {
-        if (! is_dir($this->laravel->basePath('.devcontainer'))) {
-            mkdir($this->laravel->basePath('.devcontainer'), 0755, true);
-        }
-
-        file_put_contents(
-            $this->laravel->basePath('.devcontainer/devcontainer.json'),
-            file_get_contents(__DIR__.'/../../stubs/devcontainer.stub')
-        );
-
-        $environment = file_get_contents($this->laravel->basePath('.env'));
-
-        $environment .= "\nWWWGROUP=1000";
-        $environment .= "\nWWWUSER=1000\n";
-
-        file_put_contents($this->laravel->basePath('.env'), $environment);
+        $this->output->writeln('');
     }
 }

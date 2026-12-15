@@ -27,23 +27,20 @@ class ValidateRequestListener implements EventSubscriberInterface
     /**
      * Performs the validation.
      */
-    public function onKernelRequest(RequestEvent $event)
+    public function onKernelRequest(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
             return;
         }
         $request = $event->getRequest();
 
-        if ($request::getTrustedProxies()) {
+        if ($request->isFromTrustedProxy()) {
             $request->getClientIps();
         }
 
         $request->getHost();
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public static function getSubscribedEvents(): array
     {
         return [

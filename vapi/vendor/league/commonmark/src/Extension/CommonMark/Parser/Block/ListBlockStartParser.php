@@ -17,6 +17,7 @@ use League\CommonMark\Extension\CommonMark\Node\Block\ListBlock;
 use League\CommonMark\Extension\CommonMark\Node\Block\ListData;
 use League\CommonMark\Parser\Block\BlockStart;
 use League\CommonMark\Parser\Block\BlockStartParserInterface;
+use League\CommonMark\Parser\Block\ParagraphParser;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 use League\CommonMark\Util\RegexHelper;
@@ -28,7 +29,11 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
     /** @psalm-readonly-allow-private-mutation */
     private ?ConfigurationInterface $config = null;
 
-    /** @psalm-readonly-allow-private-mutation */
+    /**
+     * @psalm-var non-empty-string|null
+     *
+     * @psalm-readonly-allow-private-mutation
+     */
     private ?string $listMarkerRegex = null;
 
     public function setConfiguration(ConfigurationInterface $configuration): void
@@ -42,7 +47,8 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
             return BlockStart::none();
         }
 
-        $listData = $this->parseList($cursor, $parserState->getParagraphContent() !== null);
+        // Even a paragraph left empty by reference definitions limits which lists may interrupt it
+        $listData = $this->parseList($cursor, $parserState->getLastMatchedBlockParser() instanceof ParagraphParser);
         if ($listData === null) {
             return BlockStart::none();
         }
@@ -54,6 +60,7 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
         if (! ($matched instanceof ListBlockParser) || ! $listData->equals($matched->getBlock()->getListData())) {
             $listBlockParser = new ListBlockParser($listData);
             // We start out with assuming a list is tight. If we find a blank line, we set it to loose later.
+            // TODO for 3.0: Just make them tight by default in the block so we can remove this call
             $listBlockParser->getBlock()->setTight(true);
 
             return BlockStart::of($listBlockParser, $listItemParser)->at($cursor);
@@ -77,7 +84,7 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
             $data->delimiter    = null;
             $data->bulletChar   = $rest[0];
             $markerLength       = 1;
-        } elseif (($matches = RegexHelper::matchFirst('/^(\d{1,9})([.)])/', $rest)) && (! $inParagraph || $matches[1] === '1')) {
+        } elseif (($matches = RegexHelper::matchFirst('/^(\d{1,9})([.)])/', $rest)) && (! $inParagraph || (int) $matches[1] === 1)) {
             $data               = new ListData();
             $data->markerOffset = $indent;
             $data->type         = ListBlock::TYPE_ORDERED;
@@ -118,7 +125,7 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
             }
         }
 
-        $blankItem         = $cursor->peek() === null;
+        $blankItem         = $cursor->isAtEnd();
         $spacesAfterMarker = $cursor->getColumn() - $spacesStartCol;
 
         if ($spacesAfterMarker >= 5 || $spacesAfterMarker < 1 || $blankItem) {
@@ -131,6 +138,9 @@ final class ListBlockStartParser implements BlockStartParserInterface, Configura
         return $markerLength + $spacesAfterMarker;
     }
 
+    /**
+     * @psalm-return non-empty-string
+     */
     private function generateListMarkerRegex(): string
     {
         // No configuration given - use the defaults

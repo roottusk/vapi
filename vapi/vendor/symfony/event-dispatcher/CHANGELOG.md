@@ -1,6 +1,33 @@
 CHANGELOG
 =========
 
+8.2
+---
+
+ * Add `CompiledEventDispatcher` and `CompileListenersPass` to dispatch to the listeners a container describes at compile time
+ * Add `ScopedEventDispatcher`, to give listeners the lifetime of a scope without mutating the dispatcher they run next to
+ * Add `Symfony\Contracts\EventDispatcher\ListenerIntrospectionInterface`, extended by `EventDispatcherInterface`, to read the listeners of a dispatcher without registering any
+ * Deprecate calling `addListener()`, `addSubscriber()`, `removeListener()` and `removeSubscriber()` on a `CompiledEventDispatcher`, declare the listener in the container or add it to a `ScopedEventDispatcher` instead
+ * Allow `getSubscribedEvents()` to name its keys: `['method' => 'onEvent', 'priority' => 10]`
+ * Add `before` and `after` to `#[AsEventListener]` and to the named keys of `getSubscribedEvents()` to order listeners
+ * [BC BREAK] Make `AsEventListener::$priority` nullable, defaulting to `null`
+
+8.1
+---
+
+ * Add hot-path and no-preload event support to `AddEventAliasesPass`
+ * Deprecate `RegisterListenersPass::setHotPathEvents()` and `setNoPreloadEvents()`, use `AddEventAliasesPass` instead
+
+6.0
+---
+
+ * Remove `LegacyEventDispatcherProxy`
+
+5.4
+---
+
+ * Allow `#[AsEventListener]` attribute on methods
+
 5.3
 ---
 

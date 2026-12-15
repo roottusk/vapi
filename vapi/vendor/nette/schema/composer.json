@@ -1,30 +1,31 @@
 {
 	"name": "nette/schema",
-	"description": "📐 Nette Schema: validating data structures against a given Schema.",
-	"keywords": ["nette", "config"],
-	"homepage": "https://nette.org",
+	"description": "📐 Nette Schema: validates and normalizes data such as configuration or API input against a schema described in a few readable lines of PHP, with precise error messages.",
+	"keywords": ["nette", "schema", "validation", "data validation", "normalization", "configuration"],
+	"homepage": "https://doc.nette.org/schema",
 	"license": ["BSD-3-Clause", "GPL-2.0-only", "GPL-3.0-only"],
 	"authors": [
 		{
 			"name": "David Grudl",
 			"homepage": "https://davidgrudl.com"
-		},
-		{
-			"name": "Nette Community",
-			"homepage": "https://nette.org/contributors"
 		}
 	],
 	"require": {
-		"php": ">=7.1 <8.1",
-		"nette/utils": "^3.1.4 || ^4.0"
+		"php": "8.1 - 8.6",
+		"nette/utils": "^4.0"
 	},
 	"require-dev": {
-		"nette/tester": "^2.3 || ^2.4",
-		"tracy/tracy": "^2.7",
-		"phpstan/phpstan-nette": "^0.12"
+		"nette/tester": "^2.6",
+		"tracy/tracy": "^2.8",
+		"phpstan/phpstan": "^2.3@stable",
+		"phpstan/extension-installer": "^1.4@stable",
+		"nette/phpstan-rules": "^1.0.7"
 	},
 	"autoload": {
-		"classmap": ["src/"]
+		"classmap": ["src/"],
+		"psr-4": {
+			"Nette\\": "src"
+		}
 	},
 	"minimum-stability": "dev",
 	"scripts": {
@@ -33,7 +34,12 @@
 	},
 	"extra": {
 		"branch-alias": {
-			"dev-master": "1.2-dev"
+			"dev-master": "1.4-dev"
+		}
+	},
+	"config": {
+		"allow-plugins": {
+			"phpstan/extension-installer": true
 		}
 	}
 }
