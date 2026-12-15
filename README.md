@@ -68,6 +68,17 @@ Challenge auth is centralized under `lab.*` middleware aliases (see `vapi/bootst
 
 Intentional weaknesses remain for teaching; structure is shared so each endpoint’s auth is explicit in `routes/api.php`.
 
+## Releases
+
+Push a version tag to publish a GitHub Release and container image:
+
+```bash
+git tag v2.0.0
+git push origin v2.0.0
+```
+
+Or run **Actions → Release → Run workflow** for an existing `v*` tag. Images publish to `ghcr.io/roottusk/vapi`.
+
 ## Helm
 
 Chart: `vapi-chart/`. Requires secret `vapi` with `DB_USERNAME` / `DB_PASSWORD`. See chart `values.yaml` notes for MySQL root password consistency.
