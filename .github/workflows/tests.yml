@@ -18,10 +18,10 @@ jobs:
       - name: Check out Code...
         uses: actions/checkout@v4
 
-      - name: Set up PHP...
+      - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.1'
+          php-version: '8.0'
           extensions: mbstring, dom, fileinfo, sqlite3, pdo_sqlite, bcmath, ctype, curl, tokenizer, xml, openssl
           coverage: none
 
