@@ -47,7 +47,7 @@ class Api1TenantIsolationTest extends TestCase
         // Employee A tries to read Employee B's Record by walking the ID,
         // which is the Cross-Tenant Payslip Read described in the Brief...
         $response = $this->withHeaders(['Authorization-Token' => $token])
-            ->get("/api1/user/{$companyB->id}");
+            ->get("/vapi/api1/user/{$companyB->id}");
 
         $response->assertStatus(403);
         $response->assertJsonMissing(['username' => 'companyB_employee']);
@@ -72,7 +72,7 @@ class Api1TenantIsolationTest extends TestCase
         $token = $this->authHeader('companyA_employee2', 'passA123');
 
         $response = $this->withHeaders(['Authorization-Token' => $token])
-            ->put("/api1/user/{$companyB->id}", ['name' => 'HACKED']);
+            ->put("/vapi/api1/user/{$companyB->id}", ['name' => 'HACKED']);
 
         $response->assertStatus(403);
         $this->assertDatabaseMissing('a_p_i1_users', [
@@ -93,12 +93,12 @@ class Api1TenantIsolationTest extends TestCase
         $token = $this->authHeader('self_service_user', 'pass123');
 
         $response = $this->withHeaders(['Authorization-Token' => $token])
-            ->get("/api1/user/{$user->id}");
+            ->get("/vapi/api1/user/{$user->id}");
 
         $response->assertStatus(200);
 
         $this->withHeaders(['Authorization-Token' => $token])
-            ->put("/api1/user/{$user->id}", ['name' => 'Self User Updated'])
+            ->put("/vapi/api1/user/{$user->id}", ['name' => 'Self User Updated'])
             ->assertStatus(200);
 
         $this->assertDatabaseHas('a_p_i1_users', [
