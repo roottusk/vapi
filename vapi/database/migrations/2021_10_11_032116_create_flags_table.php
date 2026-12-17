@@ -14,14 +14,24 @@ class CreateFlagsTable extends Migration
      *
      * @return void
      */
-    public function up()
+        public function up()
     {
         Schema::create('flags', function (Blueprint $table) {
             $table->increments('challengeid');
             $table->string('flag');
         });
 
-        DB::table('flags')->insert(DatabaseMigration::flags());
+        // Fix: DatabaseMigration::flags() returns a flat Associative Array
+        // keyed "1".."10", which Laravel's Query Builder reads as Column
+        // Names for a single Row rather than 10 separate Rows. Reshape it
+        // into proper [challengeid, flag] Rows before inserting...
+        $rows = [];
+        foreach (DatabaseMigration::flags() as $challengeId => $flag)
+        {
+            $rows[] = ['challengeid' => (int) $challengeId, 'flag' => $flag];
+        }
+
+        DB::table('flags')->insert($rows);
     }
 
     /**
