@@ -49,6 +49,8 @@ class Api1TenantIsolationTest extends TestCase
         $response = $this->withHeaders(['Authorization-Token' => $token])
             ->get("/api1/user/{$companyB->id}");
 
+        dump($response->status(), $response->getContent());
+
         $response->assertStatus(403);
         $response->assertJsonMissing(['username' => 'companyB_employee']);
     }
@@ -74,6 +76,8 @@ class Api1TenantIsolationTest extends TestCase
         $response = $this->withHeaders(['Authorization-Token' => $token])
             ->put("/api1/user/{$companyB->id}", ['name' => 'HACKED']);
 
+        dump($response->status(), $response->getContent());
+
         $response->assertStatus(403);
         $this->assertDatabaseMissing('a_p_i1_users', [
             'id' => $companyB->id,
@@ -91,6 +95,8 @@ class Api1TenantIsolationTest extends TestCase
         ]);
 
         $token = $this->authHeader('self_service_user', 'pass123');
+
+        dump($response->status(), $response->getContent());
 
         $this->withHeaders(['Authorization-Token' => $token])
             ->get("/api1/user/{$user->id}")
