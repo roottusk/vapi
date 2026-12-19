@@ -21,62 +21,66 @@ vAPI is Vulnerable Adversely Programmed Interface which is Self-Hostable API tha
 * PostMan
 * MITM Proxy
 
-# Installation (Docker)
+**vAPI** (Vulnerable Adversely Programmed Interface) is a self-hostable API lab that exercises **OWASP API Top 10** scenarios, plus Arena challenges (JWT, SSRF, XSS).
 
-```bash
-docker-compose up -d
-```
+> Intentionally insecure. Do not expose to untrusted networks.
 
-# Installation (Manual)
+## Quick start (Docker)
 
-## Copying the Code
-
-```bash
-cd <your-hosting-directory>
-```
+Requirements: Docker + Docker Compose.
 
 ```bash
 git clone https://github.com/roottusk/vapi.git
+cd vapi
+docker compose up -d --build
 ```
 
-## Setting up the Database
+`vapi/vendor` is not committed. The image runs `composer install` from `vapi/composer.lock`. Because Compose bind-mounts `./vapi`, the entrypoint also installs dependencies on first start if `vendor/autoload.php` is missing or the lockfile is newer. The first boot needs network access to Packagist.
 
-Import `vapi.sql` into MySQL Database
+Or:
 
-Configure the DB Credentials in the `vapi/.env`
+- Windows: `powershell -File .\scripts\up.ps1`
+- Linux/macOS: `./scripts/up.sh`
 
 ## Starting MySQL service
 
-Run following command (Linux)
+On first boot the entrypoint installs Composer packages if needed, waits for MySQL, creates `.env` from `.env.example` if needed, and generates `APP_KEY`.
 
-```bash
-service mysqld start
-```
+## Postman
 
-## Starting Laravel Server
+Import:
 
-Go to `vapi` directory and Run 
+- `postman/vAPI.postman_collection.json`
+- `postman/vAPI_ENV.postman_environment.json`
 
-```bash
-php artisan serve
-```
+Set `host` to `localhost:8888` (or use the public workspace: https://www.postman.com/roottusk/workspace/vapi/).
 
-## Setting Up Postman
+## Manual (without Compose)
 
-- Import `vAPI.postman_collection.json` in Postman
-- Import `vAPI_ENV.postman_environment.json` in Postman
+1. PHP 8.4+, Composer, MySQL  
+2. Import `database/vapi.sql`  
+3. `cd vapi && cp .env.example .env && composer install && php artisan key:generate`  
+4. Point `DB_*` in `.env` at your MySQL  
+5. `php artisan serve --port=8888`
 
-OR
+## Lab auth (revamp)
 
-Use Public Workspace 
+Challenge auth is centralized under `lab.*` middleware aliases (see `vapi/bootstrap/app.php` and `vapi/app/Http/Middleware/Lab/`):
 
-https://www.postman.com/roottusk/workspace/vapi/
+| Alias | Used by | Pattern |
+|-------|---------|---------|
+| `lab.basic` | API1, API5, API6, API7 login | `Authorization-Token: base64(user:pass)` |
+| `lab.token` | API2 | Opaque DB token |
+| `lab.apikey` | API4 | Static lab API key after OTP |
+| `lab.session` | API7 key | PHP `$_SESSION` |
+| `lab.authkey` | API8 | Auth key after injectable login |
+| `lab.jwt` | Arena JWT | Weak JWT (accepts `alg=none`) |
 
-# Usage
+Intentional weaknesses remain for teaching; structure is shared so each endpoint’s auth is explicit in `routes/api.php`.
 
-Browse `http://localhost/vapi/` for Documentation
+## Authorization
 
-After Sending requests, refer to the Postman Tests or Environment for Generated Tokens
+The `Authorization-Token` header is the base64 encoding of `username:password`.
 
 ## Authorization
 
@@ -93,16 +97,17 @@ Use this token in the `Authorization-Token` header when making API requests.
 
 # Deployment
 
-[Helm](https://helm.sh/) can be used to deploy to a Kubernetes namespace. The chart is in the `vapi-chart` folder. The chart requires one secret named `vapi` with the following values:
+- Username: `foo`
+- Password: `foo`
+- Combined: `foo:foo`
+- Base64 encoded: `Zm9vOmZvbw==`
+- Authorization-Token header: `Zm9vOmZvbw==`
 
-```
-DB_PASSWORD: <database password to use>
-DB_USERNAME: <database username to use>
-```
+Send that value as the `Authorization-Token` header on API requests that use basic lab auth (`lab.basic`). Other challenges use the tokens or keys listed in the lab auth table above.
 
-Sample Helm Install Command: `helm upgrade --install vapi ./vapi-chart --values=./vapi-chart/values.yaml`
+## Releases
 
-*** Important *** 
+Push a version tag to publish a GitHub Release and container image:
 
 The MYSQL_ROOT_PASSWORD on line 232 in the `values.yaml` must match that on line 184 in order to work. 
 
@@ -136,14 +141,14 @@ The MYSQL_ROOT_PASSWORD on line 232 in the `values.yaml` must match that on line
 
 [7] https://apisecurity.io/issue-169-insecure-api-wordpress-plugin-tesla-3rd-party-vulnerability-introducing-vapi/
 
-# Walkthroughs/Writeups/Videos
+Or run **Actions → Release → Run workflow** for an existing `v*` tag. Images publish to `ghcr.io/roottusk/vapi`.
 
-[1] https://cyc0rpion.medium.com/exploiting-owasp-top-10-api-vulnerabilities-fb9d4b1dd471 (vAPI 1.0 Writeup)
+## Helm
 
-[2] https://www.youtube.com/watch?v=0F5opL_c5-4&list=PLT1Gj1RmR7vqHK60qS5bpNUeivz4yhmbS (Turkish Language) (vAPI 1.1 Walkthrough)
+Chart: `vapi-chart/`. Requires secret `vapi` with `DB_USERNAME` / `DB_PASSWORD`. See chart `values.yaml` notes for MySQL root password consistency.
 
-[3] https://medium.com/@jyotiagarwal3190/roottusk-vapi-writeup-341ec99879c (vAPI 1.1 Writeup)
+## Contributing
 
-# Acknowledgements
+See `CONTRIBUTING.md` for adding Arena challenges.
 
 * The icon and banner uses image from [Flaticon](https://www.flaticon.com/free-icon/bug_190835)

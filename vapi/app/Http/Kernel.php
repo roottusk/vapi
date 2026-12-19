@@ -17,7 +17,7 @@ class Kernel extends HttpKernel
     protected $middleware = [
         // \App\Http\Middleware\TrustHosts::class,
         \App\Http\Middleware\TrustProxies::class,
-        \Fruitcake\Cors\HandleCors::class,
+        \Illuminate\Http\Middleware\HandleCors::class,
         \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
         \App\Http\Middleware\TrimStrings::class,
@@ -63,5 +63,13 @@ class Kernel extends HttpKernel
         'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+
+        // Lab auth (intentionally weak — OWASP API Top 10 exercises)
+        'lab.basic' => \App\Http\Middleware\Lab\BasicHeaderAuth::class,
+        'lab.token' => \App\Http\Middleware\Lab\OpaqueTokenAuth::class,
+        'lab.apikey' => \App\Http\Middleware\Lab\StaticApiKeyAuth::class,
+        'lab.session' => \App\Http\Middleware\Lab\SessionUserAuth::class,
+        'lab.authkey' => \App\Http\Middleware\Lab\AuthKeyHeaderAuth::class,
+        'lab.jwt' => \App\Http\Middleware\Lab\WeakJwtAuth::class,
     ];
 }
