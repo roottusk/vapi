@@ -1,7 +1,7 @@
 # vAPI
 
-[![License: GPL v3](https://www.gnu.org/licenses/gpl-3.0)](https://www.gnu.org/licenses/gpl-3.0)
-[![Version](https://img.shields.io/badge/version-v2.0-dev-blue)](https://github.com/roottusk/vapi)
+[![License](https://img.shields.io/github/license/roottusk/vapi)](https://www.gnu.org/licenses/gpl-3.0)
+[![Release](https://img.shields.io/github/v/release/roottusk/vapi)](https://github.com/roottusk/vapi/releases)
 [![PHP](https://img.shields.io/badge/php-8.4-yellow)](https://github.com/roottusk/vapi)
 [![Laravel](https://img.shields.io/badge/Laravel-11-orange)](https://github.com/roottusk/vapi)
 
