@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "054ba5ba-7ee9-48a7-9dc6-09ad497404e6",
 		"name": "vAPI",
-		"description": "vAPI is Vulnerable Adversely Programmed Interface which is Self-Hostable API Interface that mimics OWASP API Top 10 scenarios in the means of Exercises.",
+		"description": "vAPI (Vulnerable Adversely Programmed Interface) is a self-hosted lab of OWASP API Top 10 exercises plus Arena challenges (JustWeakToken, ServerSurfer, StickyNotes).\n\nImport this collection with the vAPI_ENV environment. host defaults to localhost:8888. Challenge APIs are served under /vapi. In-app docs are at http://{{host}}/vapi.\n\nEach folder is one exercise. Each request description covers: which exercise it belongs to, the goal of that call, method/path/auth, what success returns, what to notice, and how the call relates to the other requests in the same exercise.\n\nAuth used by the current Laravel lab:\n- lab.basic (API1, API5, API6, API7 login): Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token)\n- lab.token (API2): Authorization-Token is the opaque token returned by login\n- lab.apikey (API4): Authorization-Token is the static API key returned after a correct OTP\n- lab.session (API7 Get Key): PHP session cookie created by API7 login\n- lab.authkey (API8): Authorization-Token is the authkey returned by login\n- lab.jwt (Arena JustWeakToken): Authorization-Token is the JWT returned by Create User\n\nFill empty JSON fields before sending create/login requests. Several test scripts write ids and tokens into environment variables used by later requests in the same folder. Flags for API1–API10 appear in lab data or challenge responses. GET /vapi/dashboard/flag accepts challengeid and flag query params.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -64,9 +64,11 @@
 								"api1",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: register an API1 user so later requests have credentials and a user id.\nCall: POST http://{{host}}/vapi/api1/user. No auth header. JSON body: username, name, course, password (fill the empty fields).\nSuccess: the created user JSON, including id, username, name, and course. Password is hidden.\nNotice: registration is open. The test script saves id to {{api1_id}} and Base64(username:password) to {{api1_auth}} for Get User and Update User.\nRelation: this is the first step. Get User and Update User reuse {{api1_id}} and {{api1_auth}}."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: register an API1 user so later requests have credentials and a user id.\nCall: POST http://{{host}}/vapi/api1/user. No auth header. JSON body: username, name, course, password (fill the empty fields).\nSuccess: the created user JSON, including id, username, name, and course. Password is hidden.\nNotice: registration is open. The test script saves id to {{api1_id}} and Base64(username:password) to {{api1_auth}} for Get User and Update User.\nRelation: this is the first step. Get User and Update User reuse {{api1_id}} and {{api1_auth}}."
 				},
 				{
 					"name": "Get User",
@@ -107,9 +109,11 @@
 								"user",
 								"{{api1_id}}"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: read one API1 user by id after authenticating.\nCall: GET http://{{host}}/vapi/api1/user/{{api1_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token). The collection sends {{api1_auth}} from Create User.\nSuccess: that user's JSON (id, username, name, course). Missing or invalid Authorization-Token returns 403 with cause authHeaderNotSet or usernameOrPasswordIncorrect.\nNotice: lab.basic only checks that the credentials belong to some API1 user. The {id} in the path is not required to be the logged-in user's id. Change the path id and compare the response with the account you created.\nRelation: run Create User first. Update User uses the same auth and the same {id} path parameter."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: read one API1 user by id after authenticating.\nCall: GET http://{{host}}/vapi/api1/user/{{api1_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token). The collection sends {{api1_auth}} from Create User.\nSuccess: that user's JSON (id, username, name, course). Missing or invalid Authorization-Token returns 403 with cause authHeaderNotSet or usernameOrPasswordIncorrect.\nNotice: lab.basic only checks that the credentials belong to some API1 user. The {id} in the path is not required to be the logged-in user's id. Change the path id and compare the response with the account you created.\nRelation: run Create User first. Update User uses the same auth and the same {id} path parameter."
 				},
 				{
 					"name": "Update User",
@@ -167,12 +171,14 @@
 								"user",
 								"{{api1_id}}"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: update one API1 user by id after authenticating.\nCall: PUT http://{{host}}/vapi/api1/user/{{api1_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api1_auth}}). JSON body: username, name, course, password.\nSuccess: the updated user JSON. The test script again writes id and Base64 credentials into the environment.\nNotice: the same BOLA pattern as Get User — a valid Authorization-Token can update a user id that is not the caller's own record.\nRelation: uses the id and token from Create User. Pair with Get User to confirm what changed."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API1 — Broken Object Level Authorization.\nGoal: update one API1 user by id after authenticating.\nCall: PUT http://{{host}}/vapi/api1/user/{{api1_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api1_auth}}). JSON body: username, name, course, password.\nSuccess: the updated user JSON. The test script again writes id and Base64 credentials into the environment.\nNotice: the same BOLA pattern as Get User — a valid Authorization-Token can update a user id that is not the caller's own record.\nRelation: uses the id and token from Create User. Pair with Get User to confirm what changed."
 				}
 			],
-			"description": "Broken Object Level Authorization\r\n\r\nYou can register yourself as a User , Thats it ....or is there something more?",
+			"description": "OWASP API1 — Broken Object Level Authorization.\n\nGoal: register a user, then read and update user objects. lab.basic checks that Authorization-Token is valid Base64 username:password for some API1 user. It does not check that the {id} in the path belongs to that user.\n\nFlow: Create User (no auth) → Get User and Update User with Authorization-Token = {{api1_auth}}.\nThe Create User test script stores the new id in {{api1_id}} and Base64(username:password) in {{api1_auth}}.\nNotice that a valid login can address other user ids, not only the account you created. Seeded users already exist in the lab database.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -238,9 +244,11 @@
 								"user",
 								"login"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API2 — Broken Authentication.\nGoal: exchange email and password for an API2 token.\nCall: POST http://{{host}}/vapi/api2/user/login. No auth header. JSON body: email, password.\nSuccess: { success: true, token: <opaque token> }. The test script stores the token in {{api2_auth}}. Failure: 401 usernameOrPasswordIncorrect.\nNotice: this folder has no signup. The exercise hint points at Resources/API2_CredentialStuffing/creds.csv. Login itself only returns a token; it does not return the user profile.\nRelation: Get Details needs the token from this call in Authorization-Token."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API2 — Broken Authentication.\nGoal: exchange email and password for an API2 token.\nCall: POST http://{{host}}/vapi/api2/user/login. No auth header. JSON body: email, password.\nSuccess: { success: true, token: <opaque token> }. The test script stores the token in {{api2_auth}}. Failure: 401 usernameOrPasswordIncorrect.\nNotice: this folder has no signup. The exercise hint points at Resources/API2_CredentialStuffing/creds.csv. Login itself only returns a token; it does not return the user profile.\nRelation: Get Details needs the token from this call in Authorization-Token."
 				},
 				{
 					"name": "Get Details",
@@ -265,12 +273,14 @@
 								"user",
 								"details"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API2 — Broken Authentication.\nGoal: call the authenticated details endpoint with the login token.\nCall: GET http://{{host}}/vapi/api2/user/details. Header Authorization-Token: {{api2_auth}} — the opaque token from User Login.\nSuccess: a JSON array of every API2 user (id, email, name, token, address, city, country). Password is hidden. Missing token: 403 authHeaderNotSet. Unknown token: 401 InvalidToken.\nNotice: any valid user token is enough; the response is the full user list, not only the caller. Look at fields such as address and token on rows that are not yours.\nRelation: depends on User Login. This is the request that shows the broken authentication / over-broad data access."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API2 — Broken Authentication.\nGoal: call the authenticated details endpoint with the login token.\nCall: GET http://{{host}}/vapi/api2/user/details. Header Authorization-Token: {{api2_auth}} — the opaque token from User Login.\nSuccess: a JSON array of every API2 user (id, email, name, token, address, city, country). Password is hidden. Missing token: 403 authHeaderNotSet. Unknown token: 401 InvalidToken.\nNotice: any valid user token is enough; the response is the full user list, not only the caller. Look at fields such as address and token on rows that are not yours.\nRelation: depends on User Login. This is the request that shows the broken authentication / over-broad data access."
 				}
 			],
-			"description": "Broken Authentication\r\n\r\nWe don't seem to have credentials for this , How do we login? (There's something in the Resources Folder given to you )",
+			"description": "OWASP API2 — Broken Authentication.\n\nGoal: obtain a session token and call the details endpoint. There is no registration request in this folder. The folder hint points at the credential list in Resources/API2_CredentialStuffing/creds.csv.\n\nFlow: User Login with email and password → Get Details with Authorization-Token set to the login token ({{api2_auth}}).\nLogin returns the user's token. Get Details accepts any valid user token and returns every API2 user row. Notice that one successful login is enough to read the whole user list, including fields the UI would not normally show together.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -321,12 +331,14 @@
 								"api3",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API3 — Excessive Data Exposure.\nGoal: register an API3 user. This collection folder only includes registration; the exposure exercise is driven by the Android app and the comment API.\nCall: POST http://{{host}}/vapi/api3/user. No auth header. JSON body: username, password, name.\nSuccess: the created user JSON (id, username, name). Password is hidden.\nNotice: this response is a normal user record. The excessive data is on GET /vapi/api3/comment, which returns comment rows with deviceid, latitude, longitude, and the other stored fields. The APK README says to set the app base URL to http://<host>/vapi/. POST /vapi/api3/user/login and POST /vapi/api3/comment also exist on the lab.\nRelation: Create User is setup. The other API3 routes are not saved in this Postman folder; inspect them with the app or by calling those paths."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API3 — Excessive Data Exposure.\nGoal: register an API3 user. This collection folder only includes registration; the exposure exercise is driven by the Android app and the comment API.\nCall: POST http://{{host}}/vapi/api3/user. No auth header. JSON body: username, password, name.\nSuccess: the created user JSON (id, username, name). Password is hidden.\nNotice: this response is a normal user record. The excessive data is on GET /vapi/api3/comment, which returns comment rows with deviceid, latitude, longitude, and the other stored fields. The APK README says to set the app base URL to http://<host>/vapi/. POST /vapi/api3/user/login and POST /vapi/api3/comment also exist on the lab.\nRelation: Create User is setup. The other API3 routes are not saved in this Postman folder; inspect them with the app or by calling those paths."
 				}
 			],
-			"description": "Excessive Data Exposure\r\n\r\nWe have all been there , right? Giving away too much data and the Dev showing it . Try the Android App in the Resources folder",
+			"description": "OWASP API3 — Excessive Data Exposure.\n\nGoal: see how the comment app returns more data than the client needs. The folder hint says to try the Android app in Resources/API3_APK (set the app base URL to http://<host>/vapi/).\n\nThis Postman folder only contains Create User. The live lab also has POST /vapi/api3/user/login, GET /vapi/api3/comment, and POST /vapi/api3/comment. Comments are stored and returned with postid, deviceid, latitude, longitude, commenttext, and username.\nCreate User only registers an API3 account (username, password, name). Use the app or those comment routes to inspect what the API actually returns.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -377,9 +389,11 @@
 								"api4",
 								"login"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: start the OTP login by submitting a mobile number.\nCall: POST http://{{host}}/vapi/api4/login. No auth header. JSON body: mobileno (sample 8000000535).\nSuccess: { success: true, msg: \"4 Digit OTP sent on mobile no.\" } when mobileno is a 10-digit number. Otherwise success false and Invalid Mobile No.\nNotice: a valid number always reports that an OTP was sent. The response does not include the OTP. The lab does not throttle this step or the later verify step.\nRelation: Verify OTP is next. Get Details comes after a correct OTP returns the API key."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: start the OTP login by submitting a mobile number.\nCall: POST http://{{host}}/vapi/api4/login. No auth header. JSON body: mobileno (sample 8000000535).\nSuccess: { success: true, msg: \"4 Digit OTP sent on mobile no.\" } when mobileno is a 10-digit number. Otherwise success false and Invalid Mobile No.\nNotice: a valid number always reports that an OTP was sent. The response does not include the OTP. The lab does not throttle this step or the later verify step.\nRelation: Verify OTP is next. Get Details comes after a correct OTP returns the API key."
 				},
 				{
 					"name": "Verify OTP",
@@ -422,9 +436,11 @@
 								"otp",
 								"verify"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: submit the 4-digit OTP and receive the API4 key.\nCall: POST http://{{host}}/vapi/api4/otp/verify. No auth header. JSON body: otp (sample body uses 9999).\nSuccess: { success: true, key: <static API key> }. The test script stores the key in {{api4_key}}. Wrong or non-4-digit OTP: 403 Invalid OTP.\nNotice: verify has no rate limit. You can send many OTP values. The sample 9999 is only a 4-digit placeholder in the collection; a failed verify is expected until the lab OTP is accepted.\nRelation: follows Mobile Login. Get Details uses the key from a successful verify."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: submit the 4-digit OTP and receive the API4 key.\nCall: POST http://{{host}}/vapi/api4/otp/verify. No auth header. JSON body: otp (sample body uses 9999).\nSuccess: { success: true, key: <static API key> }. The test script stores the key in {{api4_key}}. Wrong or non-4-digit OTP: 403 Invalid OTP.\nNotice: verify has no rate limit. You can send many OTP values. The sample 9999 is only a 4-digit placeholder in the collection; a failed verify is expected until the lab OTP is accepted.\nRelation: follows Mobile Login. Get Details uses the key from a successful verify."
 				},
 				{
 					"name": "Get Details",
@@ -453,12 +469,14 @@
 								"api4",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: read API4 user details with the key issued after OTP verify.\nCall: GET http://{{host}}/vapi/api4/user. Header Authorization-Token: {{api4_key}} — the static key from Verify OTP.\nSuccess: JSON array of API4 users (id, firstname, lastname). apikey is hidden. Missing key: 403 authHeaderNotSet. Wrong key: 403 InvalidAuthHeader.\nNotice: after OTP, this is a normal authenticated read. Inspect every returned field. The teaching point of the exercise is how the key was obtained, not this GET itself.\nRelation: last step after Mobile Login and Verify OTP."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API4 — Lack of Resources and Rate Limiting.\nGoal: read API4 user details with the key issued after OTP verify.\nCall: GET http://{{host}}/vapi/api4/user. Header Authorization-Token: {{api4_key}} — the static key from Verify OTP.\nSuccess: JSON array of API4 users (id, firstname, lastname). apikey is hidden. Missing key: 403 authHeaderNotSet. Wrong key: 403 InvalidAuthHeader.\nNotice: after OTP, this is a normal authenticated read. Inspect every returned field. The teaching point of the exercise is how the key was obtained, not this GET itself.\nRelation: last step after Mobile Login and Verify OTP."
 				}
 			],
-			"description": "Lack of Resources & Rate Limiting\r\n\r\nWe believe OTPs are a great way of authenticating users and secure too if implemented correctly!",
+			"description": "OWASP API4 — Lack of Resources and Rate Limiting.\n\nGoal: complete the mobile OTP login and read user details. Mobile Login accepts a 10-digit number and reports that a 4-digit OTP was sent. Verify OTP checks a 4-digit code and, on success, returns a static API key. Get Details requires that key in Authorization-Token.\n\nFlow: Mobile Login → Verify OTP → Get Details with {{api4_key}}.\nNotice there is no rate limit or lockout on OTP verify. The sample Verify OTP body uses 9999 as a 4-digit placeholder; a wrong code returns Invalid OTP. After a correct code, Get Details returns API4 users (apikey is hidden on the model).",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -530,9 +548,11 @@
 								"api5",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API5 — Broken Function Level Authorization.\nGoal: register an API5 user for the later authenticated calls.\nCall: POST http://{{host}}/vapi/api5/user. No auth header. JSON body: username, password, name, address, mobileno (sample values are already filled in).\nSuccess: the created user JSON, including id. Password is hidden. The test script stores {{api5_id}} and {{api5_auth}} = Base64(username:password).\nNotice: registration looks like a normal user signup. Seeded API5 users already exist in the lab.\nRelation: Get User uses {{api5_id}} and {{api5_auth}}. The function-level route GET /vapi/api5/users uses the same Authorization-Token format."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API5 — Broken Function Level Authorization.\nGoal: register an API5 user for the later authenticated calls.\nCall: POST http://{{host}}/vapi/api5/user. No auth header. JSON body: username, password, name, address, mobileno (sample values are already filled in).\nSuccess: the created user JSON, including id. Password is hidden. The test script stores {{api5_id}} and {{api5_auth}} = Base64(username:password).\nNotice: registration looks like a normal user signup. Seeded API5 users already exist in the lab.\nRelation: Get User uses {{api5_id}} and {{api5_auth}}. The function-level route GET /vapi/api5/users uses the same Authorization-Token format."
 				},
 				{
 					"name": "Get User",
@@ -557,12 +577,14 @@
 								"user",
 								"{{api5_id}}"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API5 — Broken Function Level Authorization.\nGoal: read one API5 user. This route does enforce object ownership.\nCall: GET http://{{host}}/vapi/api5/user/{{api5_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api5_auth}}).\nSuccess: that user's JSON when Authorization-Token is valid and {id} matches the authenticated user. If the id is not yours, lab.basic owned mode returns 403 usernameOrPasswordIncorrect.\nNotice: unlike API1, this object read is restricted to the caller. The BFLA issue is a different function: GET /vapi/api5/users, which any valid API5 Authorization-Token can call and which returns every user. That list request is not saved in this folder; the folder hint refers to a different route.\nRelation: run Create User first. Compare this owned read with the unrestricted list route on the live lab."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API5 — Broken Function Level Authorization.\nGoal: read one API5 user. This route does enforce object ownership.\nCall: GET http://{{host}}/vapi/api5/user/{{api5_id}}. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api5_auth}}).\nSuccess: that user's JSON when Authorization-Token is valid and {id} matches the authenticated user. If the id is not yours, lab.basic owned mode returns 403 usernameOrPasswordIncorrect.\nNotice: unlike API1, this object read is restricted to the caller. The BFLA issue is a different function: GET /vapi/api5/users, which any valid API5 Authorization-Token can call and which returns every user. That list request is not saved in this folder; the folder hint refers to a different route.\nRelation: run Create User first. Compare this owned read with the unrestricted list route on the live lab."
 				}
 			],
-			"description": "Broken Function Level Authorization\r\n\r\nYou can register yourself as a User. Thats it or is there something more? (I heard admin logins often but uses different route)",
+			"description": "OWASP API5 — Broken Function Level Authorization.\n\nGoal: register, read your own user, then look for a function that a normal user should not be able to call. The folder hint says admin uses a different route.\n\nFlow in this collection: Create User → Get User with Authorization-Token = {{api5_auth}} (Base64 username:password).\nGET /vapi/api5/user/{id} uses lab.basic in owned mode: {id} must match the authenticated user. GET /vapi/api5/users is on the live lab, uses lab.basic without an ownership check, and returns every API5 user. That list route is the function-level check this exercise is about; it is not a saved request in this folder.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -629,9 +651,11 @@
 								"api6",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API6 — Mass Assignment.\nGoal: create a store user. The sample body only shows the fields a client is expected to send.\nCall: POST http://{{host}}/vapi/api6/user. No auth header. JSON body: name, username, password.\nSuccess: the created user JSON with credit hidden. The test script stores {{api6_auth}} = Base64(username:password).\nNotice: the API6 model also has credit, default 0, and credit is fillable. The create handler writes the JSON body onto the model. The create response hides credit, so Get User is how you see the stored value.\nRelation: Get User reads the account created here, using {{api6_auth}}."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API6 — Mass Assignment.\nGoal: create a store user. The sample body only shows the fields a client is expected to send.\nCall: POST http://{{host}}/vapi/api6/user. No auth header. JSON body: name, username, password.\nSuccess: the created user JSON with credit hidden. The test script stores {{api6_auth}} = Base64(username:password).\nNotice: the API6 model also has credit, default 0, and credit is fillable. The create handler writes the JSON body onto the model. The create response hides credit, so Get User is how you see the stored value.\nRelation: Get User reads the account created here, using {{api6_auth}}."
 				},
 				{
 					"name": "Get User",
@@ -656,12 +680,14 @@
 								"user",
 								"me"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API6 — Mass Assignment.\nGoal: read the authenticated store user, including credit.\nCall: GET http://{{host}}/vapi/api6/user/me. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api6_auth}}).\nSuccess: the caller's user JSON, including credit. When credit is 100 or more, the response also includes a flag.\nNotice: /me returns the user from the Authorization-Token, not from a path id. Compare credit here with what you sent at create. The flag appears only after credit reaches the lab threshold.\nRelation: depends on Create User. This read is how you confirm mass-assignment changes to credit."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API6 — Mass Assignment.\nGoal: read the authenticated store user, including credit.\nCall: GET http://{{host}}/vapi/api6/user/me. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api6_auth}}).\nSuccess: the caller's user JSON, including credit. When credit is 100 or more, the response also includes a flag.\nNotice: /me returns the user from the Authorization-Token, not from a path id. Compare credit here with what you sent at create. The flag appears only after credit reaches the lab threshold.\nRelation: depends on Create User. This read is how you confirm mass-assignment changes to credit."
 				}
 			],
-			"description": "Mass Assignment\r\n\r\nWelcome to our store , We will give you credits if you behave nicely. Our credit management is super secure",
+			"description": "OWASP API6 — Mass Assignment.\n\nGoal: create a store account and read it back. The sample create body sends name, username, and password. The API6 user model also stores credit, and credit is fillable on create. Create hides credit in the response.\n\nFlow: Create User → Get User (GET /vapi/api6/user/me) with Authorization-Token = {{api6_auth}}.\nGet User returns the authenticated user, including credit. When credit is 100 or more, the same response also includes a flag. Compare the sample create body with the fields Get User returns.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -729,9 +755,11 @@
 								"api7",
 								"user"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: register an API7 user. The lab also computes an authkey from username, password, and a server salt; authkey is hidden in the create response.\nCall: POST http://{{host}}/vapi/api7/user. No auth header. JSON body: username, password.\nSuccess: the created user JSON (id, username, password may appear because this model does not hide password). The test script stores {{api7_auth}} = Base64(username:password).\nNotice: create does not log you in. Login is a separate GET that sets the PHP session Get Key needs.\nRelation: User Login uses {{api7_auth}}. Get Key and Logout use the session from login."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: register an API7 user. The lab also computes an authkey from username, password, and a server salt; authkey is hidden in the create response.\nCall: POST http://{{host}}/vapi/api7/user. No auth header. JSON body: username, password.\nSuccess: the created user JSON (id, username, password may appear because this model does not hide password). The test script stores {{api7_auth}} = Base64(username:password).\nNotice: create does not log you in. Login is a separate GET that sets the PHP session Get Key needs.\nRelation: User Login uses {{api7_auth}}. Get Key and Logout use the session from login."
 				},
 				{
 					"name": "User Login",
@@ -762,9 +790,11 @@
 								"user",
 								"login"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: authenticate with lab.basic and start a PHP session.\nCall: GET http://{{host}}/vapi/api7/user/login. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api7_auth}}).\nSuccess: { success: true, msg: \"User logged in\" } and a session cookie. The server stores the username in $_SESSION.\nNotice: login is GET, not POST. Get Key does not send Authorization-Token; it needs this session cookie. Enable Postman's cookie jar for this host.\nRelation: follows Create User. Get Key is the CORS/session request. Logout clears the session."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: authenticate with lab.basic and start a PHP session.\nCall: GET http://{{host}}/vapi/api7/user/login. Header Authorization-Token set to Base64(username:password) (lab.basic header name is Authorization-Token) ({{api7_auth}}).\nSuccess: { success: true, msg: \"User logged in\" } and a session cookie. The server stores the username in $_SESSION.\nNotice: login is GET, not POST. Get Key does not send Authorization-Token; it needs this session cookie. Enable Postman's cookie jar for this host.\nRelation: follows Create User. Get Key is the CORS/session request. Logout clears the session."
 				},
 				{
 					"name": "Get Key",
@@ -789,9 +819,11 @@
 								"user",
 								"key"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: read the logged-in user and observe CORS headers.\nCall: GET http://{{host}}/vapi/api7/user/key. No Authorization-Token. Auth is lab.session: the PHP session from User Login. This collection request does not send Origin.\nSuccess without Origin: the user JSON, plus Access-Control-Allow-Origin: * and Access-Control-Allow-Credentials: true. Success with an Origin header: the lab reflects that Origin, keeps Allow-Credentials true, and returns the user plus a flag. No session: 403 userNotLoggedIn.\nNotice: reflecting any Origin while allowing credentials is the misconfiguration. Send the request once as saved, then add an Origin header and compare status, body, and CORS headers.\nRelation: requires User Login in the same cookie jar. Logout ends the session so this call should fail afterward."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: read the logged-in user and observe CORS headers.\nCall: GET http://{{host}}/vapi/api7/user/key. No Authorization-Token. Auth is lab.session: the PHP session from User Login. This collection request does not send Origin.\nSuccess without Origin: the user JSON, plus Access-Control-Allow-Origin: * and Access-Control-Allow-Credentials: true. Success with an Origin header: the lab reflects that Origin, keeps Allow-Credentials true, and returns the user plus a flag. No session: 403 userNotLoggedIn.\nNotice: reflecting any Origin while allowing credentials is the misconfiguration. Send the request once as saved, then add an Origin header and compare status, body, and CORS headers.\nRelation: requires User Login in the same cookie jar. Logout ends the session so this call should fail afterward."
 				},
 				{
 					"name": "User Logout",
@@ -816,12 +848,14 @@
 								"user",
 								"logout"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: clear the API7 PHP session.\nCall: GET http://{{host}}/vapi/api7/user/logout. No auth header.\nSuccess: { success: true, msg: \"User logged out\" }. The session username is cleared and the session is destroyed.\nNotice: after logout, Get Key should return userNotLoggedIn until you log in again.\nRelation: last step in the API7 flow. Use it to confirm Get Key depends on the session from User Login."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API7 — Security Misconfiguration.\nGoal: clear the API7 PHP session.\nCall: GET http://{{host}}/vapi/api7/user/logout. No auth header.\nSuccess: { success: true, msg: \"User logged out\" }. The session username is cleared and the session is destroyed.\nNotice: after logout, Get Key should return userNotLoggedIn until you log in again.\nRelation: last step in the API7 flow. Use it to confirm Get Key depends on the session from User Login."
 				}
 			],
-			"description": "Security Misconfiguration\r\n\r\nHey , its an API right? so we ARE expecting Cross Origin Requests . We just hope it works fine.",
+			"description": "OWASP API7 — Security Misconfiguration.\n\nGoal: register, log in, and fetch the key endpoint while watching session and CORS behavior.\n\nFlow: Create User → User Login (GET, lab.basic) → Get Key (lab.session cookie, no Authorization-Token) → User Logout.\nLogin stores the username in a PHP session. Get Key needs that session. With no Origin header, Get Key returns the user JSON and Access-Control-Allow-Origin: *. When Origin is present, the lab reflects that Origin, sets Access-Control-Allow-Credentials: true, and returns the user plus a flag. Keep Postman's cookie jar enabled so the session from login is sent to Get Key.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -887,9 +921,11 @@
 								"user",
 								"login"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API8 — Injection.\nGoal: attempt login and obtain an authkey.\nCall: POST http://{{host}}/vapi/api8/user/login. No auth header. JSON body: username, password.\nSuccess: { success: true, authkey: <key> }. The test script stores the authkey in {{api8_auth}}. Failure: 403 IncorrectUsernameOrPassword.\nNotice: the lookup concatenates username and password into the SQL WHERE clause. The folder hint says credentials are not provided. Watch how the login response changes when the username or password fields are not ordinary credentials.\nRelation: Get Secret needs the authkey from a successful login."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API8 — Injection.\nGoal: attempt login and obtain an authkey.\nCall: POST http://{{host}}/vapi/api8/user/login. No auth header. JSON body: username, password.\nSuccess: { success: true, authkey: <key> }. The test script stores the authkey in {{api8_auth}}. Failure: 403 IncorrectUsernameOrPassword.\nNotice: the lookup concatenates username and password into the SQL WHERE clause. The folder hint says credentials are not provided. Watch how the login response changes when the username or password fields are not ordinary credentials.\nRelation: Get Secret needs the authkey from a successful login."
 				},
 				{
 					"name": "Get Secret",
@@ -914,12 +950,14 @@
 								"user",
 								"secret"
 							]
-						}
+						},
+						"description": "Exercise: OWASP API8 — Injection.\nGoal: read the API8 user secret after login.\nCall: GET http://{{host}}/vapi/api8/user/secret. Header Authorization-Token: {{api8_auth}} — the authkey from User Login.\nSuccess: the authenticated user JSON, including secret. Password and authkey are hidden. Missing header: 403 authHeaderNotSet. Unknown key: 401 InvalidToken.\nNotice: this GET is a normal authkey check. The injection exercise is on User Login; this request shows the secret once login succeeds.\nRelation: depends on User Login."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API8 — Injection.\nGoal: read the API8 user secret after login.\nCall: GET http://{{host}}/vapi/api8/user/secret. Header Authorization-Token: {{api8_auth}} — the authkey from User Login.\nSuccess: the authenticated user JSON, including secret. Password and authkey are hidden. Missing header: 403 authHeaderNotSet. Unknown key: 401 InvalidToken.\nNotice: this GET is a normal authkey check. The injection exercise is on User Login; this request shows the secret once login succeeds.\nRelation: depends on User Login."
 				}
 			],
-			"description": "Injection\r\n\r\nI think you won't get credentials for this.You can try to login though.",
+			"description": "OWASP API8 — Injection.\n\nGoal: log in and read the secret. The folder hint says you will not be given credentials, and that you can still try to login.\n\nFlow: User Login → Get Secret with Authorization-Token = {{api8_auth}} (the authkey from login).\nLogin looks up the user with a SQL string built from the username and password fields. A normal failed login returns IncorrectUsernameOrPassword. A successful login returns username and authkey. Get Secret returns the authenticated user row, including the secret field (password and authkey are hidden).",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -975,14 +1013,17 @@
 										"user",
 										"login"
 									]
-								}
+								},
+								"description": "Exercise: OWASP API9 — Improper Assets Management.\nGoal: log in on the v2 API the collection documents.\nCall: POST http://{{host}}/vapi/api9/v2/user/login. No auth header. JSON body: username (sample richardbranson), pin (sample **** — replace the placeholder).\nSuccess: the user JSON, including accbalance. pin is hidden. Failed login returns an empty/null body rather than a structured error. v2 is limited to 5 requests per minute.\nNotice: v2 looks like a finished, rate-limited API. The same handler is still available at POST /vapi/api9/v1/user/login without that throttle. v1 is not a saved request in this collection.\nRelation: this is the only request in the API9 folder. Compare it with the v1 route on the live lab."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: OWASP API9 — Improper Assets Management.\nGoal: log in on the v2 API the collection documents.\nCall: POST http://{{host}}/vapi/api9/v2/user/login. No auth header. JSON body: username (sample richardbranson), pin (sample **** — replace the placeholder).\nSuccess: the user JSON, including accbalance. pin is hidden. Failed login returns an empty/null body rather than a structured error. v2 is limited to 5 requests per minute.\nNotice: v2 looks like a finished, rate-limited API. The same handler is still available at POST /vapi/api9/v1/user/login without that throttle. v1 is not a saved request in this collection.\nRelation: this is the only request in the API9 folder. Compare it with the v1 route on the live lab."
 						}
-					]
+					],
+					"description": "API9 Improper Assets Management — v2 login surface.\n\nThis nested folder holds the v2 login request the collection documents. v2 is POST /vapi/api9/v2/user/login and is throttled (5 attempts per minute). The older v1 login at POST /vapi/api9/v1/user/login is still on the lab and is not throttled. Use the parent API9 description for the exercise goal."
 				}
 			],
-			"description": "Improper Assets Management\r\n\r\nHey Good News!!!!! We just launched our v2 API :)",
+			"description": "OWASP API9 — Improper Assets Management.\n\nGoal: call the published login API and notice what else is still deployed. The folder hint announces a v2 API. This collection only has the v2 login under the v2 folder. The live lab also still serves POST /vapi/api9/v1/user/login, which uses the same login handler without the v2 throttle.\n\nv2 login is POST /vapi/api9/v2/user/login with username and pin, limited to 5 requests per minute. Success returns the user row including accbalance (pin is hidden). A failed login returns an empty body. Compare v1 and v2: same credentials, different rate limiting.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -1031,12 +1072,13 @@
 								"flag"
 							]
 						},
-						"description": "I am not kidding!"
+						"description": "Exercise: OWASP API10 — Insufficient Logging and Monitoring.\nGoal: call the unauthenticated flag endpoint.\nCall: GET http://{{host}}/vapi/api10/user/flag. No auth header.\nSuccess: JSON with a message that the requests were not logged or monitored, and the API10 flag.\nNotice: there is no login, token, or second request. The exercise is that this sensitive response is available and unmonitored.\nRelation: the only request in the API10 folder."
 					},
-					"response": []
+					"response": [],
+					"description": "Exercise: OWASP API10 — Insufficient Logging and Monitoring.\nGoal: call the unauthenticated flag endpoint.\nCall: GET http://{{host}}/vapi/api10/user/flag. No auth header.\nSuccess: JSON with a message that the requests were not logged or monitored, and the API10 flag.\nNotice: there is no login, token, or second request. The exercise is that this sensitive response is available and unmonitored.\nRelation: the only request in the API10 folder."
 				}
 			],
-			"description": "Nothing has been logged or monitored , You caught us :( !",
+			"description": "OWASP API10 — Insufficient Logging and Monitoring.\n\nGoal: call the flag endpoint and read the lab's own admission that requests were not logged or monitored.\n\nThis folder has one request: Get Flag, GET /vapi/api10/user/flag, no auth. A successful call returns a message and the API10 flag. There is no login or follow-up request in this exercise.",
 			"event": [
 				{
 					"listen": "prerequest",
@@ -1103,9 +1145,11 @@
 										"jwt",
 										"user"
 									]
-								}
+								},
+								"description": "Exercise: Arena — JustWeakToken.\nGoal: register a JWT user and receive a token.\nCall: POST {{host}}/vapi/jwt/user (this Arena URL has no http:// prefix). No auth header. JSON body: username, password.\nSuccess: { success: true, token: <JWT> }. The test script stores the JWT in {{justweaktoken}}. The JWT is HS256, role user, issuer/audience vapi, expiry 30 minutes.\nNotice: create does not check a password policy and does not return the flag. Decode the JWT and inspect header alg and payload role before calling Get User.\nRelation: Get User sends this token in Authorization-Token."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: Arena — JustWeakToken.\nGoal: register a JWT user and receive a token.\nCall: POST {{host}}/vapi/jwt/user (this Arena URL has no http:// prefix). No auth header. JSON body: username, password.\nSuccess: { success: true, token: <JWT> }. The test script stores the JWT in {{justweaktoken}}. The JWT is HS256, role user, issuer/audience vapi, expiry 30 minutes.\nNotice: create does not check a password policy and does not return the flag. Decode the JWT and inspect header alg and payload role before calling Get User.\nRelation: Get User sends this token in Authorization-Token."
 						},
 						{
 							"name": "Get User",
@@ -1133,11 +1177,14 @@
 										"jwt",
 										"user"
 									]
-								}
+								},
+								"description": "Exercise: Arena — JustWeakToken.\nGoal: call the JWT-protected read with the token from Create User.\nCall: GET {{host}}/vapi/jwt/user. Header Authorization-Token: {{justweaktoken}}.\nSuccess with role user: { success: true, text: \"Just Your Usual Text\" }. Success with role admin: text is the challenge flag. Missing/invalid/expired token: 403.\nNotice: lab.jwt accepts the HS256 token from Create User and also accepts a token whose alg is none. Role in the payload decides which text you get. exp must still be in the future.\nRelation: depends on Create User for a normal user token. Changing the token is how this exercise moves from the user message to the admin flag."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: Arena — JustWeakToken.\nGoal: call the JWT-protected read with the token from Create User.\nCall: GET {{host}}/vapi/jwt/user. Header Authorization-Token: {{justweaktoken}}.\nSuccess with role user: { success: true, text: \"Just Your Usual Text\" }. Success with role admin: text is the challenge flag. Missing/invalid/expired token: 403.\nNotice: lab.jwt accepts the HS256 token from Create User and also accepts a token whose alg is none. Role in the payload decides which text you get. exp must still be in the future.\nRelation: depends on Create User for a normal user token. Changing the token is how this exercise moves from the user message to the admin flag."
 						}
-					]
+					],
+					"description": "Arena challenge — JustWeakToken (weak JWT).\n\nGoal: create a user, receive a JWT, and call Get User with that token. Create User issues an HS256 JWT with role user and a 30-minute expiry. Get User requires Authorization-Token set to the JWT (lab.jwt).\n\nFlow: Create User → Get User with {{justweaktoken}}.\nA valid token with role user returns success and a normal text message. A valid token with role admin returns the challenge flag. lab.jwt verifies HS256 tokens and also accepts tokens whose header alg is none. Tokens without a future exp are rejected."
 				},
 				{
 					"name": "ServerSurfer",
@@ -1176,11 +1223,14 @@
 											"value": "https://roottusk.com"
 										}
 									]
-								}
+								},
+								"description": "Exercise: Arena — ServerSurfer (SSRF).\nGoal: have the server fetch a URL and return the body.\nCall: GET {{host}}/vapi/serversurfer?url=https://roottusk.com. No auth. The saved url is an external page so you can see a normal successful fetch.\nSuccess: { success: true, data: <Base64 of the fetched body> }. Missing url: 403 url param not set. If url contains 127.0.0.1 or localhost: 403 Whoa!!! Not Allowed!!.\nNotice: the server performs the request, not your browser. The block is a string check on the url value. Decode data to read what the server retrieved. Docker writes a flag file on the lab host for this challenge.\nRelation: the only request in ServerSurfer. Change the url query value to explore what the fetch allows, using the lab's own filter behavior."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: Arena — ServerSurfer (SSRF).\nGoal: have the server fetch a URL and return the body.\nCall: GET {{host}}/vapi/serversurfer?url=https://roottusk.com. No auth. The saved url is an external page so you can see a normal successful fetch.\nSuccess: { success: true, data: <Base64 of the fetched body> }. Missing url: 403 url param not set. If url contains 127.0.0.1 or localhost: 403 Whoa!!! Not Allowed!!.\nNotice: the server performs the request, not your browser. The block is a string check on the url value. Decode data to read what the server retrieved. Docker writes a flag file on the lab host for this challenge.\nRelation: the only request in ServerSurfer. Change the url query value to explore what the fetch allows, using the lab's own filter behavior."
 						}
-					]
+					],
+					"description": "Arena challenge — ServerSurfer (SSRF).\n\nGoal: ask the server to fetch a URL you supply. Get Data is GET /vapi/serversurfer?url=... with no auth.\n\nIf url is missing, the lab returns url param not set. If the url string contains 127.0.0.1 or localhost, the lab returns Whoa!!! Not Allowed!!. Otherwise it fetches the URL with file_get_contents and returns success plus Base64-encoded response data. The saved request uses https://roottusk.com as a normal external fetch so you can see a successful response before changing the url."
 				},
 				{
 					"name": "StickyNotes",
@@ -1209,9 +1259,11 @@
 										"vapi",
 										"stickynotes"
 									]
-								}
+								},
+								"description": "Exercise: Arena — StickyNotes.\nGoal: save a note that Get Notes will return.\nCall: POST {{host}}/vapi/stickynotes. No auth. JSON body: { \"note\": \"...\" } (sample text is already filled in).\nSuccess: the created note JSON (id and note).\nNotice: the stored note text is returned later as-is. Get Notes format=json shows the raw stored text. Other formats wrap notes in XML-like tags.\nRelation: Store a Note first, then Get Notes. The XSS flag path depends on what was stored and on format=html."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: Arena — StickyNotes.\nGoal: save a note that Get Notes will return.\nCall: POST {{host}}/vapi/stickynotes. No auth. JSON body: { \"note\": \"...\" } (sample text is already filled in).\nSuccess: the created note JSON (id and note).\nNotice: the stored note text is returned later as-is. Get Notes format=json shows the raw stored text. Other formats wrap notes in XML-like tags.\nRelation: Store a Note first, then Get Notes. The XSS flag path depends on what was stored and on format=html."
 						},
 						{
 							"name": "Get Notes",
@@ -1233,13 +1285,17 @@
 											"value": "html"
 										}
 									]
-								}
+								},
+								"description": "Exercise: Arena — StickyNotes.\nGoal: read stored notes in a chosen format.\nCall: GET {{host}}/vapi/stickynotes?format=json as saved in the raw URL. No auth. The query list on this request currently says format=html, which does not match the raw URL Postman sends.\nSuccess with format=json: JSON array of all notes. Other format values: an XML-like body, Content-Type text/<format>, each note inside <note>. If format=html and any stored note contains <, the body also includes a flag. Missing format: 403 format param not set properly.\nNotice: json is a straight dump. html/xml output does not encode note text. Compare format=json with another format after storing a note.\nRelation: reads notes created by Store a Note. Change the format query on this same GET to see the other response shapes the lab supports."
 							},
-							"response": []
+							"response": [],
+							"description": "Exercise: Arena — StickyNotes.\nGoal: read stored notes in a chosen format.\nCall: GET {{host}}/vapi/stickynotes?format=json as saved in the raw URL. No auth. The query list on this request currently says format=html, which does not match the raw URL Postman sends.\nSuccess with format=json: JSON array of all notes. Other format values: an XML-like body, Content-Type text/<format>, each note inside <note>. If format=html and any stored note contains <, the body also includes a flag. Missing format: 403 format param not set properly.\nNotice: json is a straight dump. html/xml output does not encode note text. Compare format=json with another format after storing a note.\nRelation: reads notes created by Store a Note. Change the format query on this same GET to see the other response shapes the lab supports."
 						}
-					]
+					],
+					"description": "Arena challenge — StickyNotes.\n\nGoal: store a note and read notes back in a chosen format. No auth.\n\nFlow: Store a Note (POST JSON {note}) → Get Notes (GET with format query).\nformat=json returns every note as JSON. Other format values return an XML-like body with Content-Type text/<format>, and note text is written into <note> without extra encoding. When format=html and a stored note contains <, the same XML body also includes a flag. The saved Get Notes raw URL uses format=json; the query list on that request currently says format=html."
 				}
-			]
+			],
+			"description": "Arena — extra challenges beyond the OWASP API Top 10 folders.\n\nJustWeakToken: JWT create and read. ServerSurfer: server-side URL fetch. StickyNotes: store and read notes.\nArena request URLs in this collection are stored as {{host}}/vapi/... without the http:// prefix used by API1–API10. host in vAPI_ENV is localhost:8888."
 		}
 	],
 	"event": [
