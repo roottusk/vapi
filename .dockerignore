@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+**/.env
+!**/.env.example
+vendor
+vapi/vendor
+vapi/node_modules
+vapi/storage/logs/*
+vapi/bootstrap/cache/*.php
+vapi-chart
+postman
+Resources
+*.md
+vapi_logo.png
+docker-compose.override.yml

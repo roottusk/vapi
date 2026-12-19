@@ -1,0 +1,32 @@
+# Secrets / local env
+.env
+.env.*
+!.env.example
+**/.env
+!**/.env.example
+
+# Dependencies (Composer / npm). Install via `composer install` or Docker.
+/vendor/
+/vapi/vendor/
+/vapi/node_modules/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Laravel runtime
+/vapi/storage/*.key
+/vapi/storage/logs/*
+!/vapi/storage/logs/.gitignore
+/vapi/bootstrap/cache/*.php
+!/vapi/bootstrap/cache/.gitignore
+/vapi/public/hot
+/vapi/public/storage
+.phpunit.result.cache
+/vapi/.phpunit.result.cache
+
+# Docker overrides
+docker-compose.override.yml

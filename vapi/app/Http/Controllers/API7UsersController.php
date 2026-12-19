@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\CustomClasses\CustomHeaderAuth;
 use App\CustomClasses\Variables;
 use App\Models\API7Users;
 use Illuminate\Http\Request;
@@ -11,85 +10,63 @@ class API7UsersController extends Controller
 {
     public function login(Request $request)
     {
-        if($request->hasHeader('Authorization-Token') && $request->header('Authorization-Token')!="" )
-        {
-            $user = new CustomHeaderAuth($request->header('Authorization-Token'));
-            $validuser = API7Users::where('username',$user->getUsername())->where('password',$user->getPassword())->first();
+        $user = $request->attributes->get('lab.user');
 
-            if($validuser)
-            {
-                session_start();
-                $_SESSION['uname']=$validuser->username;
-                return response(json_encode(array("success"=>"true","msg"=>"User logged in")), 200)
-                ->header('Content-Type', 'application/json');
-            }
-            else
-            {
-                return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 403)
-                ->header('Content-Type', 'application/json');
-            }
-
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
         }
+        $_SESSION['uname'] = $user->username;
 
-        return response(json_encode(array("success"=>"false","cause"=>"authHeaderNotSet")), 403)
-            ->header('Content-Type', 'application/json');
+        return response()->json([
+            'success' => 'true',
+            'msg' => 'User logged in',
+        ]);
     }
 
     public function store(Request $request)
     {
-        $user = json_decode($request->getContent(), true);
-        $user['authkey'] = hash("sha256",$user['username'].$user['password'].base64_decode(Variables::getAPI7SecretSalt()));
+        $payload = json_decode($request->getContent(), true);
+        $payload['authkey'] = hash(
+            'sha256',
+            $payload['username'] . $payload['password'] . base64_decode(Variables::getAPI7SecretSalt())
+        );
 
-        return API7Users::create($user)->makeHidden('authkey')->toArray();
+        return API7Users::create($payload)->makeHidden('authkey')->toArray();
     }
 
     public function logout(Request $request)
     {
-        session_start();
-        $_SESSION["uname"]="";
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        $_SESSION['uname'] = '';
         session_destroy();
 
-        return response(json_encode(array("success"=>"true","msg"=>"User logged out")), 200)
-            ->header('Content-Type', 'application/json');
+        return response()->json([
+            'success' => 'true',
+            'msg' => 'User logged out',
+        ]);
     }
 
     public function showkey(Request $request)
     {
-        session_start();
+        $user = $request->attributes->get('lab.user');
+        $origin = $request->header('Origin');
 
-        if(isset($_SESSION['uname']))
-        {
-            $user = API7Users::where('username',$_SESSION['uname'])->first();
-
-                if($user)
-                {
-                    if($request->hasHeader('Origin') && trim($request->header('Origin'))!="")
-                    {
-                        return response(array("flag"=>base64_decode(Variables::getAPI7Flag()),"user"=>$user), 200)
-                        ->header('Content-Type', 'application/json')
-                        ->header('Access-Control-Allow-Origin',$request->header('Origin'))
-                        ->header('Access-Control-Allow-Credentials','true');
-                    }
-                    else
-                    {
-                        return response($user, 200)
-                        ->header('Content-Type', 'application/json')
-                        ->header('Access-Control-Allow-Origin','*')
-                        ->header('Access-Control-Allow-Credentials','true');
-                    }
-                    return $user;
-                }
-                else
-                {
-                    return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 403)
-                        ->header('Content-Type', 'application/json');
-                }
-
-                return response(json_encode(array("success"=>"false","cause"=>"usernameOrPasswordIncorrect")), 403)
-                        ->header('Content-Type', 'application/json');
+        // Security misconfiguration: reflect Origin and allow credentials.
+        if ($origin !== null && trim($origin) !== '') {
+            return response(
+                ['flag' => base64_decode(Variables::getAPI7Flag()), 'user' => $user],
+                200
+            )
+                ->header('Content-Type', 'application/json')
+                ->header('Access-Control-Allow-Origin', $origin)
+                ->header('Access-Control-Allow-Credentials', 'true');
         }
-        return response(json_encode(array("success"=>"false","cause"=>"userNotLoggedIn")), 403)
-                        ->header('Content-Type', 'application/json');
-    }
 
+        return response($user, 200)
+            ->header('Content-Type', 'application/json')
+            ->header('Access-Control-Allow-Origin', '*')
+            ->header('Access-Control-Allow-Credentials', 'true');
+    }
 }

@@ -15,7 +15,8 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    // Challenge routes are mounted under /vapi (see RouteServiceProvider).
+    'paths' => ['vapi/*', 'sanctum/csrf-cookie'],
 
     'allowed_methods' => ['*'],
 
