@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Docker Compose smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start lab
+        run: docker compose up -d --build
+
+      - name: Wait for app health
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 60); do
+            container="$(docker compose ps -q www)"
+            if [ -z "$container" ]; then
+              echo "www container not created yet ($i/60)"
+              sleep 5
+              continue
+            fi
+            status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container")"
+            echo "www health: $status ($i/60)"
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            if [ "$status" = "exited" ]; then
+              docker compose logs --no-color
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for www to become healthy" >&2
+          docker compose logs --no-color
+          exit 1
+
+      - name: Curl published app
+        run: |
+          set -euo pipefail
+          url="http://localhost:8888/vapi"
+          curl -fsS -o /tmp/vapi-docs.html "$url"
+          grep -q "vAPI" /tmp/vapi-docs.html
+          echo "OK: $url returned vAPI docs"
+
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop lab
+        if: always()
+        run: docker compose down -v
