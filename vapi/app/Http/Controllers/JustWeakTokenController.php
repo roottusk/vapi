@@ -43,7 +43,7 @@ class JustWeakTokenController extends Controller
             'iat' => time(),
             'exp' => time() + 1800,
         ];
-        $jwt = JWT::encode($payload, WeakJwtAuth::LAB_KEY);
+        $jwt = JWT::encode($payload, WeakJwtAuth::LAB_KEY, 'HS256');
 
         if (JustWeakTokens::create(json_decode($request->getContent(), true))) {
             return response()->json([

@@ -4,6 +4,14 @@ set -e
 APP_DIR="${APP_DIR:-/var/www/html/vapi}"
 cd "$APP_DIR"
 
+# Bind-mount hides image vendor; install when missing or lockfile changed.
+if [ -f composer.json ]; then
+  if [ ! -f vendor/autoload.php ] || { [ -f composer.lock ] && [ composer.lock -nt vendor/autoload.php ]; }; then
+    echo "[vapi] installing Composer dependencies..."
+    composer install --no-interaction --prefer-dist --optimize-autoloader
+  fi
+fi
+
 echo "[vapi] waiting for database ${DB_HOST:-db}:${DB_PORT:-3306}..."
 i=0
 until php -r "try { new PDO('mysql:host=' . getenv('DB_HOST') . ';port=' . (getenv('DB_PORT') ?: '3306'), getenv('DB_USERNAME'), getenv('DB_PASSWORD')); exit(0);} catch (Exception \$e) { exit(1);}" 2>/dev/null; do

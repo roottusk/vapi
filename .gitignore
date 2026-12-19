@@ -5,10 +5,9 @@
 **/.env
 !**/.env.example
 
-# Dependencies (install via Composer / npm)
-# Keep committed vendor for now during revamp; prefer removing in a follow-up.
-# /vendor/
-# /vapi/vendor/
+# Dependencies (Composer / npm). Install via `composer install` or Docker.
+/vendor/
+/vapi/vendor/
 /vapi/node_modules/
 
 # IDE / OS

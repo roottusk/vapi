@@ -18,8 +18,12 @@
 Requirements: Docker + Docker Compose.
 
 ```bash
+git clone https://github.com/roottusk/vapi.git
+cd vapi
 docker compose up -d --build
 ```
+
+`vapi/vendor` is not committed. The image runs `composer install` from `vapi/composer.lock`. Because Compose bind-mounts `./vapi`, the entrypoint also installs dependencies on first start if `vendor/autoload.php` is missing or the lockfile is newer. The first boot needs network access to Packagist.
 
 Or:
 
@@ -34,7 +38,7 @@ Or:
 
 > Default host ports are **8888** (app) and **8889** (phpMyAdmin). On some Windows setups, 8000/8080 sit in Hyper-V excluded ranges and fail to bind.
 
-On first boot the entrypoint waits for MySQL, creates `.env` from `.env.example` if needed, and generates `APP_KEY`.
+On first boot the entrypoint installs Composer packages if needed, waits for MySQL, creates `.env` from `.env.example` if needed, and generates `APP_KEY`.
 
 ## Postman
 
