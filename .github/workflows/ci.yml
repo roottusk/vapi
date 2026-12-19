@@ -48,8 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           url="http://localhost:8888/vapi"
-          body="$(curl -fsS "$url")"
-          echo "$body" | grep -q "vAPI"
+          curl -fsS -o /tmp/vapi-docs.html "$url"
+          grep -q "vAPI" /tmp/vapi-docs.html
           echo "OK: $url returned vAPI docs"
 
       - name: Compose logs on failure
