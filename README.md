@@ -72,6 +72,20 @@ Challenge auth is centralized under `lab.*` middleware aliases (see `vapi/bootst
 
 Intentional weaknesses remain for teaching; structure is shared so each endpoint’s auth is explicit in `routes/api.php`.
 
+## Authorization
+
+The `Authorization-Token` header is the base64 encoding of `username:password`.
+
+**Example:**
+
+- Username: `foo`
+- Password: `foo`
+- Combined: `foo:foo`
+- Base64 encoded: `Zm9vOmZvbw==`
+- Authorization-Token header: `Zm9vOmZvbw==`
+
+Send that value as the `Authorization-Token` header on API requests that use basic lab auth (`lab.basic`). Other challenges use the tokens or keys listed in the lab auth table above.
+
 ## Releases
 
 Push a version tag to publish a GitHub Release and container image:
